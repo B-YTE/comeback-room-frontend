@@ -2,6 +2,7 @@ import { type MouseEvent, type SubmitEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import {
+  checkLoginIdAvailability,
   checkNicknameAvailability,
   sendEmailCode,
   signUp,
@@ -17,6 +18,8 @@ import { TextFieldButton } from '@/shared/ui/TextFieldButton';
 
 // 8자 이상, 영문과 숫자를 모두 포함 (ResetPasswordForm과 같은 규칙)
 const PASSWORD_PATTERN = '(?=.*[A-Za-z])(?=.*\\d).{8,}';
+// 노션 명세: 영문 소문자·숫자·밑줄 4~20자, 자동 변환 없이 형식 오류로 처리
+const LOGIN_ID_PATTERN = '[a-z0-9_]{4,20}';
 
 const AGREEMENTS = [
   { name: 'termsAgreed', label: '[필수] 이용약관에 동의합니다.' },
@@ -28,6 +31,7 @@ export const SignupForm = () => {
   const navigate = useNavigate();
   const [isMismatch, setIsMismatch] = useState(false);
   const [verificationToken, setVerificationToken] = useState<string | null>(null);
+  const [loginIdFeedback, setLoginIdFeedback] = useState<Feedback | null>(null);
   const [emailFeedback, setEmailFeedback] = useState<Feedback | null>(null);
   const [codeFeedback, setCodeFeedback] = useState<Feedback | null>(null);
   const [nicknameFeedback, setNicknameFeedback] = useState<Feedback | null>(null);
@@ -99,6 +103,21 @@ export const SignupForm = () => {
     }
   };
 
+  const handleCheckLoginId = async (event: MouseEvent<HTMLButtonElement>) => {
+    const loginIdInput = getValidInput(event, 'loginId');
+    if (!loginIdInput) return;
+    try {
+      const { available } = await checkLoginIdAvailability(loginIdInput.value);
+      setLoginIdFeedback(
+        available
+          ? { text: '사용 가능한 아이디입니다.', isError: false }
+          : { text: '이미 사용 중인 아이디입니다.', isError: true },
+      );
+    } catch (error) {
+      setLoginIdFeedback({ text: getErrorMessage(error), isError: true });
+    }
+  };
+
   const handleCheckNickname = async (event: MouseEvent<HTMLButtonElement>) => {
     const nicknameInput = getValidInput(event, 'nickname');
     if (!nicknameInput) return;
@@ -135,11 +154,15 @@ export const SignupForm = () => {
                 name="loginId"
                 autoComplete="username"
                 placeholder="아이디를 입력해주세요"
+                pattern={LOGIN_ID_PATTERN}
+                title="영문 소문자, 숫자, 밑줄(_)로 4~20자 입력해주세요"
+                // 확인 후 아이디를 바꾸면 이전 결과는 맞지 않으므로 지운다
+                onChange={() => setLoginIdFeedback(null)}
                 required
               />
-              {/* shortcut: 아이디 중복 확인 API가 명세에 없어 비활성, 중복은 제출 시 409로 알림. API가 생기면 연결 */}
-              <TextFieldButton disabled>중복 확인</TextFieldButton>
+              <TextFieldButton onClick={handleCheckLoginId}>중복 확인</TextFieldButton>
             </div>
+            <FormMessage feedback={loginIdFeedback} />
           </div>
 
           <div className="flex flex-col gap-4">
