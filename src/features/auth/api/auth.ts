@@ -56,6 +56,14 @@ export const checkNicknameAvailability = async (nickname: string) => {
   return data.data;
 };
 
+export const checkLoginIdAvailability = async (loginId: string) => {
+  const { data } = await api.get<ApiResponse<{ available: boolean }>>(
+    '/api/v1/auth/login-id/availability',
+    { params: { loginId } },
+  );
+  return data.data;
+};
+
 export const findId = async (body: { email: string; verificationToken: string }) => {
   const { data } = await api.post<ApiResponse<{ loginId: string }>>('/api/v1/auth/find-id', body);
   return data.data;
