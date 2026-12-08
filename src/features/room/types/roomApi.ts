@@ -52,5 +52,6 @@ export interface JoinRoomDto {
   status: Exclude<RoomStatus, 'ENDED'>;
   serverTime: string;
   ticket: string;
+  tabId: string;
   ticketExpiresInSeconds: number;
 }

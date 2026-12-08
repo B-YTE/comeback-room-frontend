@@ -9,6 +9,7 @@ export const roomTime = (value: string) =>
 
 export const mapHistoryRoom = (room: HistoryRoomDto) => ({
   id: String(room.roomId),
+  source: 'mock' as const,
   title: room.title,
   description: room.videoTitle,
   hasWatchingHistory: true,
@@ -22,6 +23,7 @@ export const mapHistoryRoom = (room: HistoryRoomDto) => ({
 
 export const mapCreatedRoom = (room: CreatedRoomDto) => ({
   id: String(room.roomId),
+  source: 'mock' as const,
   title: room.title,
   subtitle: room.videoTitle,
   thumbnail: room.videoThumbnailUrl,
