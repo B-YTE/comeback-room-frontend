@@ -249,7 +249,7 @@ src/
 - [ ] Tailwind 설정, 디자인 토큰(색상, 폰트) 반영, prettier-plugin-tailwindcss와 `cn()` 유틸 추가 (색상·폰트 토큰 반영 완료, 간격·라운드 토큰 남음)
 - [ ] 공통 컴포넌트: Button, Input, Modal, Navbar
 - [ ] PR·이슈 템플릿, 브랜치 보호 규칙 (main, develop) (템플릿 완료, 브랜치 보호 남음)
-- [ ] Vercel 연결 및 develop 브랜치 미리보기 배포
+- [x] Vercel 연결 및 develop 브랜치 미리보기 배포 (개인 Hobby 계정. main이 비어 있어 develop을 운영 배포로 쓰고, PR마다 미리보기 배포)
 - [ ] `tsconfig.app.json`에 `"strict": true` 추가 (가이드는 strict 기준인데 현재 빠져 있음)
 
 ## 명령어
