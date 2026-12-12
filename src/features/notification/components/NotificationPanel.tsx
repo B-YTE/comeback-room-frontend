@@ -1,14 +1,13 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 
-import type { Notification } from '@/features/notification/types/notification';
+import { useNotifications } from '@/features/notification/hooks/useNotifications';
+import { useReadNotifications } from '@/features/notification/hooks/useReadNotifications';
 import { IconCheckStroke, IconChevronDown } from '@/shared/ui/icons';
 
 interface NotificationPanelProps {
   /** 상단바 알림 버튼의 popoverTarget과 같은 값 */
   id: string;
-  notifications: Notification[];
-  onReadAll: () => void;
 }
 
 const relativeTime = new Intl.RelativeTimeFormat('ko', { numeric: 'auto' });
@@ -24,8 +23,24 @@ const formatNotifiedAt = (value: string, now = Date.now()) => {
 };
 
 // Figma GUI > 알림팝업(333:1392). Native popover가 열고 닫기, Esc, 바깥 클릭 닫기를 처리한다.
-export const NotificationPanel = ({ id, notifications, onReadAll }: NotificationPanelProps) => {
+export const NotificationPanel = ({ id }: NotificationPanelProps) => {
   const ref = useRef<HTMLDivElement>(null);
+  const sentinel = useRef<HTMLLIElement>(null);
+  const { data, isPending, isError, isFetching, hasNextPage, fetchNextPage, refetch } =
+    useNotifications();
+  const notifications = data?.pages.flatMap((page) => page.notifications) ?? [];
+
+  const { readOne, readAll } = useReadNotifications();
+
+  useEffect(() => {
+    const element = sentinel.current;
+    if (!element || !hasNextPage || isFetching || isError) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) void fetchNextPage({ cancelRefetch: false });
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [hasNextPage, isFetching, isError, fetchNextPage]);
 
   return (
     <div
@@ -41,16 +56,39 @@ export const NotificationPanel = ({ id, notifications, onReadAll }: Notification
         <h2 className="typo-heading-h1 text-label-strong">알림</h2>
         <button
           type="button"
-          onClick={onReadAll}
-          disabled={notifications.every((notification) => notification.isRead)}
+          onClick={() => readAll.mutate()}
+          disabled={(data?.pages[0]?.unreadCount ?? 0) === 0 || readAll.isPending}
           className="flex items-center gap-1.5 rounded-small typo-heading-regular text-label-assistive hover:text-label-neutral focus-visible:outline-2 focus-visible:outline-line-focus disabled:cursor-default disabled:hover:text-label-assistive"
         >
           모두 읽음
           <IconCheckStroke className="size-6" />
         </button>
       </div>
+      {readAll.isError && (
+        <p role="alert" className="typo-body-large text-status-negative">
+          모두 읽음 처리에 실패했어요. 다시 시도해 주세요.
+        </p>
+      )}
 
-      {notifications.length === 0 ? (
+      {isError && notifications.length === 0 ? (
+        <div role="alert" className="flex flex-1 flex-col items-center justify-center gap-4">
+          <p className="typo-heading-regular text-label-assistive">알림을 불러오지 못했어요.</p>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="rounded-small typo-title-20-medium text-interaction-focus hover:underline focus-visible:outline-2 focus-visible:outline-line-focus"
+          >
+            다시 시도
+          </button>
+        </div>
+      ) : isPending ? (
+        <p
+          role="status"
+          className="flex flex-1 items-center justify-center typo-heading-regular text-label-assistive"
+        >
+          알림을 불러오는 중이에요.
+        </p>
+      ) : notifications.length === 0 ? (
         <p className="flex flex-1 items-center justify-center typo-heading-regular text-label-assistive">
           새로운 알림이 없어요.
         </p>
@@ -58,7 +96,7 @@ export const NotificationPanel = ({ id, notifications, onReadAll }: Notification
         <ul className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto">
           {notifications.map((notification) => (
             <li
-              key={notification.id}
+              key={notification.notificationId}
               className="flex shrink-0 flex-col items-end gap-3 border-b border-line-strong p-6"
             >
               <div className="flex w-full items-start justify-between gap-4">
@@ -71,7 +109,7 @@ export const NotificationPanel = ({ id, notifications, onReadAll }: Notification
                   <div className="flex w-84.25 min-w-0 flex-col gap-1.5">
                     <p className="typo-heading-medium text-label-strong">{notification.title}</p>
                     <div className="flex flex-col text-label-neutral">
-                      <p className="typo-title-20-regular">{notification.message}</p>
+                      <p className="typo-title-20-regular">{notification.content}</p>
                       <p className="truncate typo-body-large">{notification.videoTitle}</p>
                     </div>
                   </div>
@@ -83,10 +121,13 @@ export const NotificationPanel = ({ id, notifications, onReadAll }: Notification
                   {formatNotifiedAt(notification.createdAt)}
                 </time>
               </div>
-              {notification.roomId !== undefined && (
+              {notification.roomId !== null && notification.type !== 'ROOM_DELETED' && (
                 <Link
                   to={`/rooms/${notification.roomId}`}
-                  onClick={() => ref.current?.hidePopover()}
+                  onClick={() => {
+                    if (!notification.isRead) readOne.mutate(notification.notificationId);
+                    ref.current?.hidePopover();
+                  }}
                   className="flex items-center gap-1 rounded-small typo-title-20-medium text-interaction-focus hover:underline focus-visible:outline-2 focus-visible:outline-line-focus"
                 >
                   시청하러 가기
@@ -95,6 +136,7 @@ export const NotificationPanel = ({ id, notifications, onReadAll }: Notification
               )}
             </li>
           ))}
+          <li ref={sentinel} aria-hidden="true" className="h-1 shrink-0" />
         </ul>
       )}
 
