@@ -15,9 +15,17 @@ const GOOGLE_LOGIN_URL = `${import.meta.env.VITE_API_BASE_URL}/api/v1/oauth2/aut
 
 // Figma GUI > 1-1-1 로그인 (node 333:239)
 export const LoginForm = () => {
+  const logoutUnauthorized = useAuthStore((state) => state.logoutUnauthorized);
   const navigate = useNavigate();
   const setAccessToken = useAuthStore((state) => state.setAccessToken);
-  const [feedback, setFeedback] = useState<Feedback | null>(null);
+  const [feedback, setFeedback] = useState<Feedback | null>(
+    logoutUnauthorized
+      ? {
+          text: '인증이 유효하지 않아 서버 로그아웃을 확인하지 못했습니다. 다시 로그인해주세요.',
+          isError: true,
+        }
+      : null,
+  );
   const [isPending, setIsPending] = useState(false);
 
   const handleSubmit = async (event: SubmitEvent<HTMLFormElement>) => {

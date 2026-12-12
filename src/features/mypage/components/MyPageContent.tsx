@@ -12,7 +12,7 @@ import { TextField } from '@/shared/ui/TextField';
 import { TextFieldButton } from '@/shared/ui/TextFieldButton';
 import { IconMyStroke } from '@/shared/ui/icons';
 import { cn } from '@/shared/utils/cn';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { useLogout } from '@/shared/hooks/useLogout';
 
 const NAVIGATION_ITEMS = [
   {
@@ -37,7 +37,7 @@ export const MyPageContent = () => {
   const value = draft ?? profile.data?.nickname ?? '';
   const valid = /^[가-힣a-zA-Z0-9]{2,10}$/.test(value);
   const [isWithdrawalOpen, setIsWithdrawalOpen] = useState(false);
-  const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
+  const { logout, isPending, error } = useLogout('mypage');
 
   return (
     <div className="mx-auto mt-17.5 mb-17 flex w-full max-w-235 flex-col gap-16">
@@ -144,10 +144,19 @@ export const MyPageContent = () => {
             className="mx-auto flex w-full max-w-134.5 flex-col gap-4"
             aria-describedby="mypage-notice"
           >
-            {/* API 준비 전 비활성 동작을 유지하되 Figma의 계정 버튼 색상을 표시한다. */}
-            <Button disabled className="disabled:bg-primary-normal disabled:text-label-strong">
-              로그아웃
+            <Button
+              onClick={logout}
+              disabled={isPending}
+              aria-busy={isPending}
+              className="disabled:bg-primary-normal disabled:text-label-strong"
+            >
+              {isPending ? '로그아웃 중…' : '로그아웃'}
             </Button>
+            {error && (
+              <p role="alert" className="text-center typo-body-medium text-status-negative">
+                {error}
+              </p>
+            )}
             <Button
               onClick={() => setIsWithdrawalOpen(true)}
               variant="secondary"
@@ -175,9 +184,7 @@ export const MyPageContent = () => {
                   ? '닉네임이 수정되었습니다. 개발용 변경은 서버에 저장되지 않습니다.'
                   : import.meta.env.DEV
                     ? '개발용 예시 프로필입니다. 변경 사항은 실제 서버에 저장되지 않습니다.'
-                    : isLoggedIn
-                      ? '계정 기능을 준비 중입니다.'
-                      : '로그인이 필요합니다.'}
+                    : '프로필 기능을 준비 중입니다.'}
           {profile.isError && (
             <button type="button" onClick={() => void profile.refetch()}>
               다시 시도
