@@ -1,14 +1,10 @@
 import { useState, type SubmitEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import logoUrl from '@/assets/logo.svg';
-import { IconNotification, IconNotificationAlarm, IconPlus, IconSearch } from '@/shared/ui/icons';
 import { RoomSearchDropdown } from '@/features/room/components/RoomSearchDropdown';
-
-interface NavbarUser {
-  nickname: string;
-  profileImageUrl?: string;
-}
+import { IconNotification, IconNotificationAlarm, IconPlus, IconSearch } from '@/shared/ui/icons';
+import { ProfileDropdown, type NavbarUser } from '@/shared/ui/ProfileDropdown';
 
 interface NavbarProps {
   /** null이면 로그인 전 상단바(로고, 검색창, 로그인 버튼) */
@@ -39,6 +35,7 @@ export const Navbar = ({
   notificationPanelId,
   hasUnreadNotification = false,
 }: NavbarProps) => {
+  const location = useLocation();
   const [keyword, setKeyword] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
@@ -84,7 +81,7 @@ export const Navbar = ({
 
   const searchForm = (
     <div
-      className="relative ml-35.75 w-180 shrink-0"
+      className="relative order-last w-full min-w-0 lg:order-none lg:ml-10 lg:w-180 lg:shrink xl:ml-35.75 xl:shrink-0"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           setIsSearchOpen(false);
@@ -111,7 +108,7 @@ export const Navbar = ({
             setIsSearchOpen(true);
           }}
           placeholder="아티스트, 영상, 방 제목을 검색해보세요"
-          className="w-full bg-transparent typo-heading-regular text-label-normal outline-none placeholder:text-label-neutral"
+          className="w-full min-w-0 bg-transparent typo-heading-regular max-sm:typo-body-large text-label-normal outline-none placeholder:text-label-neutral"
         />
       </form>
 
@@ -127,31 +124,36 @@ export const Navbar = ({
 
   return (
     <header className="bg-background-surface">
-      <div className="mx-auto flex h-32.5 max-w-480 items-center px-16">
+      <div className="mx-auto flex max-w-480 flex-wrap items-center gap-y-3 px-6 py-3 lg:h-32.5 lg:flex-nowrap lg:px-10 lg:py-0 xl:px-16">
         <Link to="/" aria-label="홈으로 이동" className="shrink-0">
-          <img src={logoUrl} alt="COMEBACK ROOM" className="h-20 w-auto" />
+          <img
+            src={logoUrl}
+            alt="COMEBACK ROOM"
+            className="h-auto w-48 sm:w-72 xl:w-auto xl:h-20"
+          />
         </Link>
 
-        {/* 로그인 여부와 관계없이 검색창은 Figma 기준 x=592 (로고 385 + 간격 143)에 고정 */}
+        {/* PC 검색창은 Figma 기준 x=592, 작은 화면에서는 두 번째 줄에 배치 */}
         {searchForm}
 
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-10 pl-10">
+        <div className="flex min-w-0 flex-1 items-center justify-end gap-3 pl-3 sm:gap-6 sm:pl-6 lg:flex-auto lg:min-w-fit xl:min-w-0 xl:flex-1 xl:gap-10 xl:pl-10">
           {user ? (
             <>
               <Link
                 to="/rooms/new"
-                className="flex h-17 shrink-0 items-center gap-2 rounded-medium bg-primary-normal px-5 typo-heading-h4 text-label-normal hover:bg-primary-hover active:bg-primary-pressed"
+                aria-label="시청방 만들기"
+                className="flex h-17 shrink-0 items-center justify-center gap-2 max-sm:w-17 max-sm:px-0 rounded-medium bg-primary-normal px-5 typo-heading-h4 text-label-normal hover:bg-primary-hover active:bg-primary-pressed"
               >
-                <IconPlus className="size-6" />
-                시청방 만들기
+                <IconPlus className="size-8 sm:size-6" />
+                <span className="hidden sm:inline">시청방 만들기</span>
               </Link>
 
-              <div className="flex min-w-0 items-center gap-12">
+              <div className="flex min-w-0 items-center gap-3 sm:gap-6 xl:gap-12">
                 <button
                   type="button"
                   aria-label={hasUnreadNotification ? '알림, 읽지 않은 알림 있음' : '알림'}
                   popoverTarget={notificationPanelId}
-                  className="shrink-0 rounded-small text-label-strong focus-visible:outline-2 focus-visible:outline-line-focus"
+                  className="grid shrink-0 place-items-center max-sm:size-16 rounded-small text-label-strong focus-visible:outline-2 focus-visible:outline-line-focus"
                 >
                   {hasUnreadNotification ? (
                     <IconNotificationAlarm className="size-14" />
@@ -160,34 +162,13 @@ export const Navbar = ({
                   )}
                 </button>
 
-                <Link
-                  to="/mypage"
-                  title={user.nickname}
-                  className="flex min-w-0 items-center gap-5"
-                >
-                  {user.profileImageUrl ? (
-                    <img
-                      src={user.profileImageUrl}
-                      alt=""
-                      className="size-14 shrink-0 rounded-full object-cover"
-                    />
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="size-14 shrink-0 rounded-full bg-gray-200"
-                    />
-                  )}
-                  {/* 남는 폭(1280px 기준 한글 약 3자)을 넘으면 말줄임표로 자른다. 전체 닉네임은 title로 확인 */}
-                  <span className="truncate typo-heading-medium text-label-strong">
-                    {user.nickname}
-                  </span>
-                </Link>
+                <ProfileDropdown key={location.key} user={user} />
               </div>
             </>
           ) : (
             <Link
               to="/login"
-              className="flex h-17 items-center rounded-medium bg-primary-normal px-9 typo-heading-medium text-label-normal hover:bg-primary-hover active:bg-primary-pressed"
+              className="flex h-17 shrink-0 items-center rounded-medium bg-primary-normal px-9 typo-heading-medium text-label-normal hover:bg-primary-hover active:bg-primary-pressed"
             >
               로그인
             </Link>
