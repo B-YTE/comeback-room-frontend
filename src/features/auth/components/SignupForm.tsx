@@ -10,6 +10,7 @@ import {
 } from '@/features/auth/api/auth';
 import { AuthCard } from '@/features/auth/components/AuthCard';
 import { type Feedback, FormMessage } from '@/features/auth/components/FormMessage';
+import { useResendCooldown } from '@/features/auth/hooks/useResendCooldown';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 import { Button } from '@/shared/ui/Button';
 import { IconCheck, IconChevronDown } from '@/shared/ui/icons';
@@ -33,6 +34,7 @@ export const SignupForm = () => {
   const [verificationToken, setVerificationToken] = useState<string | null>(null);
   const [loginIdFeedback, setLoginIdFeedback] = useState<Feedback | null>(null);
   const [emailFeedback, setEmailFeedback] = useState<Feedback | null>(null);
+  const { secondsLeft, sendWithCooldown } = useResendCooldown();
   const [codeFeedback, setCodeFeedback] = useState<Feedback | null>(null);
   const [nicknameFeedback, setNicknameFeedback] = useState<Feedback | null>(null);
   const [submitFeedback, setSubmitFeedback] = useState<Feedback | null>(null);
@@ -79,7 +81,7 @@ export const SignupForm = () => {
     const emailInput = getValidInput(event, 'email');
     if (!emailInput) return;
     try {
-      await sendEmailCode({ email: emailInput.value, purpose: 'SIGN_UP' });
+      await sendWithCooldown(() => sendEmailCode({ email: emailInput.value, purpose: 'SIGN_UP' }));
       setEmailFeedback({ text: '인증번호를 발송했습니다.', isError: false });
     } catch (error) {
       setEmailFeedback({ text: getErrorMessage(error), isError: true });
@@ -178,7 +180,9 @@ export const SignupForm = () => {
                 placeholder="ewha123@gmail.com"
                 required
               />
-              <TextFieldButton onClick={handleSendCode}>인증번호 발송</TextFieldButton>
+              <TextFieldButton onClick={handleSendCode} disabled={secondsLeft > 0}>
+                {secondsLeft > 0 ? `재발송 ${secondsLeft}초` : '인증번호 발송'}
+              </TextFieldButton>
             </div>
             <FormMessage feedback={emailFeedback} />
           </div>

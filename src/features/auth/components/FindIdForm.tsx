@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { findId, sendEmailCode, verifyEmailCode } from '@/features/auth/api/auth';
 import { AuthCard } from '@/features/auth/components/AuthCard';
 import { type Feedback, FormMessage } from '@/features/auth/components/FormMessage';
+import { useResendCooldown } from '@/features/auth/hooks/useResendCooldown';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 import { Button } from '@/shared/ui/Button';
 import { TextField } from '@/shared/ui/TextField';
@@ -13,6 +14,7 @@ import { TextFieldButton } from '@/shared/ui/TextFieldButton';
 export const FindIdForm = () => {
   const navigate = useNavigate();
   const [emailFeedback, setEmailFeedback] = useState<Feedback | null>(null);
+  const { secondsLeft, sendWithCooldown } = useResendCooldown();
   const [submitFeedback, setSubmitFeedback] = useState<Feedback | null>(null);
   const [isPending, setIsPending] = useState(false);
 
@@ -39,7 +41,7 @@ export const FindIdForm = () => {
     const input = event.currentTarget.form?.elements.namedItem('email');
     if (!(input instanceof HTMLInputElement) || !input.reportValidity()) return;
     try {
-      await sendEmailCode({ email: input.value, purpose: 'FIND_ID' });
+      await sendWithCooldown(() => sendEmailCode({ email: input.value, purpose: 'FIND_ID' }));
       setEmailFeedback({ text: '인증번호를 발송했습니다.', isError: false });
     } catch (error) {
       setEmailFeedback({ text: getErrorMessage(error), isError: true });
@@ -65,7 +67,9 @@ export const FindIdForm = () => {
                 placeholder="ewha123@gmail.com"
                 required
               />
-              <TextFieldButton onClick={handleSendCode}>인증번호 발송</TextFieldButton>
+              <TextFieldButton onClick={handleSendCode} disabled={secondsLeft > 0}>
+                {secondsLeft > 0 ? `재발송 ${secondsLeft}초` : '인증번호 발송'}
+              </TextFieldButton>
             </div>
             <FormMessage feedback={emailFeedback} />
           </div>
