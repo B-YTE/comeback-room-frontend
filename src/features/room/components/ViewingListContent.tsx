@@ -68,11 +68,7 @@ export const ViewingListContent = () => {
       {visibleRooms.length > 0 && (
         <ul aria-label="내 시청 목록" className="flex flex-col gap-8">
           {visibleRooms.map((room) => (
-            <ViewingRoomCard
-              key={room.id}
-              room={room}
-              onOpen={room.source === 'mock' ? () => entry.handleOpen(room) : undefined}
-            />
+            <ViewingRoomCard key={room.id} room={room} onOpen={() => entry.handleOpen(room)} />
           ))}
         </ul>
       )}

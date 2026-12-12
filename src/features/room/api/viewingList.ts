@@ -9,9 +9,6 @@ export const getViewingList = async (
   signal: AbortSignal,
 ): Promise<ViewingListPage> => {
   const data = await getMyRoomPage<HistoryRoomDto>('viewing-list', artist, page, signal);
-  const items: ViewingListPage['items'] = data.rooms.map((room) => ({
-    ...mapHistoryRoom(room),
-    source: MY_ROOM_SOURCE,
-  }));
+  const items = data.rooms.map((room) => mapHistoryRoom(room, MY_ROOM_SOURCE));
   return { items, nextPage: data.hasNext ? data.page + 1 : null };
 };

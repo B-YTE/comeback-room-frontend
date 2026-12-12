@@ -4,7 +4,7 @@ import { Playlist } from '@/shared/ui/Playlist';
 
 interface ViewingRoomCardProps {
   room: ViewingRoom;
-  onOpen?: () => void;
+  onOpen: () => void;
 }
 
 export const ViewingRoomCard = ({ room, onOpen }: ViewingRoomCardProps) => {

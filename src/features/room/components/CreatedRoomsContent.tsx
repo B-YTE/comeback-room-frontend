@@ -104,7 +104,7 @@ export const CreatedRoomsContent = () => {
               <li key={room.id}>
                 <Playlist
                   {...room}
-                  onOpen={room.source === 'mock' ? () => entry.handleOpen(room) : undefined}
+                  onOpen={() => entry.handleOpen(room)}
                   actions={
                     canDeleteRoom(room) || (room.showPrivateRoom && room.entryCode) ? (
                       <RoomCardActions

@@ -13,7 +13,7 @@ export const getCreatedRooms = async (artist: string, page: number, signal: Abor
   const rooms: CreatedRoom[] = data.rooms.map((room) => {
     if (!['LIVE', 'ENDED', 'SCHEDULED'].includes(room.status))
       throw new Error('지원하지 않는 시청방 상태입니다.');
-    return { ...mapCreatedRoom(room), source: MY_ROOM_SOURCE };
+    return mapCreatedRoom(room, MY_ROOM_SOURCE);
   });
   return { ...data, rooms };
 };

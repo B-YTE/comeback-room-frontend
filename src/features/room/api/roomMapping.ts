@@ -1,3 +1,4 @@
+import type { RoomEntryTarget } from '@/features/room/types/roomEntry';
 import type { CreatedRoomDto, HistoryRoomDto } from '@/features/room/types/roomApi';
 
 const formatDuration = (seconds: number) =>
@@ -7,9 +8,9 @@ const formatDuration = (seconds: number) =>
 export const roomTime = (value: string) =>
   /(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : `${value}+09:00`;
 
-export const mapHistoryRoom = (room: HistoryRoomDto) => ({
+export const mapHistoryRoom = (room: HistoryRoomDto, source: RoomEntryTarget['source']) => ({
   id: String(room.roomId),
-  source: 'mock' as const,
+  source,
   title: room.title,
   description: room.videoTitle,
   hasWatchingHistory: true,
@@ -21,9 +22,9 @@ export const mapHistoryRoom = (room: HistoryRoomDto) => ({
   isPrivate: !room.isPublic,
 });
 
-export const mapCreatedRoom = (room: CreatedRoomDto) => ({
+export const mapCreatedRoom = (room: CreatedRoomDto, source: RoomEntryTarget['source']) => ({
   id: String(room.roomId),
-  source: 'mock' as const,
+  source,
   title: room.title,
   subtitle: room.videoTitle,
   thumbnail: room.videoThumbnailUrl,
