@@ -40,7 +40,8 @@ export const CreateRoomContent = () => {
   const isPrivate = visibility === 'private';
 
   const addTag = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key !== 'Enter') return;
+    // 한글 조합 중 Enter는 keydown이 두 번 와서 마지막 글자가 태그로 한 번 더 추가된다
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
     event.preventDefault();
 
     const value = tagInput.trim();
