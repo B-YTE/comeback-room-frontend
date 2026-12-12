@@ -28,10 +28,11 @@ const PopularRoomCard = ({ room }: { room: PopularRoomDto }) => (
       )}
 
       <div className="min-w-0">
-        <div className="flex flex-wrap items-center gap-3">
-          <strong className="typo-label-large text-label-strong">{room.title}</strong>
-          <span className="typo-caption text-label-assistive">방장</span>
-          <span className="typo-caption text-label-neutral">{room.host.nickname}</span>
+        {/* 제목이 길면 줄바꿈 대신 말줄임으로 자르고, 방장 정보는 줄어들지 않게 둔다 */}
+        <div className="flex items-center gap-3">
+          <strong className="truncate typo-label-large text-label-strong">{room.title}</strong>
+          <span className="shrink-0 typo-caption text-label-assistive">방장</span>
+          <span className="shrink-0 typo-caption text-label-neutral">{room.host.nickname}</span>
         </div>
 
         <p className="mt-1 truncate typo-caption text-label-assistive">{room.videoTitle}</p>
