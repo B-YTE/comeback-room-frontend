@@ -52,7 +52,11 @@ const viewingRooms: ViewingRoom[] = Array.from({ length: 9 }, (_, index) => ({
 function ViewingRoomCard({ room }: { room: ViewingRoom }) {
   return (
     <Link
-      to={`/rooms/${room.id}`}
+      to={
+        import.meta.env.DEV && room.id === 1
+          ? '/rooms/1?preview=true&ui=waiting'
+          : `/rooms/${room.id}`
+      }
       className="block min-w-0 cursor-pointer overflow-hidden rounded-medium border border-line-subtle bg-background-surface"
     >
       <div className="aspect-[585/300] overflow-hidden bg-background-subtle">
