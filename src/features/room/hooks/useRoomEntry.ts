@@ -3,15 +3,16 @@ import { isAxiosError } from 'axios';
 import {
   getRoomDetail,
   getSubscription,
-  joinPrivateRoom,
+  joinRoom,
   subscribeRoom,
 } from '@/features/room/api/roomEntry';
 import { roomTime } from '@/features/room/api/roomMapping';
 import type { RoomEntryDialogState, RoomEntryTarget } from '@/features/room/types/roomEntry';
+import type { JoinRoomDto, JoinRoomRequest } from '@/features/room/types/roomApi';
 import type { ApiErrorResponse } from '@/types/api';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 
-export const useRoomEntry = (onEnter?: (roomId: string) => void) => {
+export const useRoomEntry = (onEnter?: (entry: JoinRoomDto) => void) => {
   const [dialog, setDialog] = useState<RoomEntryDialogState | null>(null);
   const [error, setError] = useState('');
   const [isPending, setIsPending] = useState(false);
@@ -41,19 +42,45 @@ export const useRoomEntry = (onEnter?: (roomId: string) => void) => {
       setIsPending(false);
     }
   };
+  const enter = async (room: RoomEntryTarget, request: JoinRoomRequest, current: () => boolean) => {
+    const handoff = room.source === 'backend' ? onEnter : undefined;
+    if (room.source === 'backend' && !handoff) {
+      throw new Error('현재 이 화면에서는 시청방에 입장할 수 없습니다.');
+    }
+    let result: JoinRoomDto;
+    try {
+      result = await joinRoom(room, request);
+    } catch (error) {
+      const code = isAxiosError<ApiErrorResponse>(error) ? error.response?.data?.code : undefined;
+      if (current() && code === 'WATCHING_ROOM_FULL') {
+        setDialog({ kind: 'full' });
+        return;
+      }
+      if (current() && code === 'WATCHING_ROOM_NOT_JOINABLE') setDialog(null);
+      throw error;
+    }
+    // Hand off the issued ticket even if the dialog was dismissed while joining.
+    handoff?.(result);
+    if (current()) handleClose();
+  };
   const handleOpen = (room: RoomEntryTarget) =>
     run(async (current) => {
-      const detail = await getRoomDetail(room.id);
+      const detail = await getRoomDetail(room);
       if (!current()) return;
       // Ended rooms use another team's report flow; do not call participants here.
       if (detail.status === 'ENDED') return;
       if (!detail.joinable) {
-        if (detail.isPublic && detail.enterableAt) {
-          const subscription = await getSubscription(room.id);
+        if (
+          detail.status === 'SCHEDULED' &&
+          detail.isPublic &&
+          detail.enterableAt &&
+          Date.parse(roomTime(detail.serverTime)) < Date.parse(roomTime(detail.enterableAt))
+        ) {
+          const subscription = await getSubscription(room);
           if (current())
             setDialog({
               kind: subscription.subscribed ? 'subscribed' : 'subscribe',
-              roomId: room.id,
+              room,
               opensAt: roomTime(detail.enterableAt),
             });
         } else {
@@ -66,22 +93,23 @@ export const useRoomEntry = (onEnter?: (roomId: string) => void) => {
         return;
       }
       if (!detail.isPublic && !detail.isHost && !room.hasWatchingHistory) {
-        setDialog({ kind: 'code', roomId: room.id });
+        setDialog({ kind: 'code', room });
         return;
       }
-      onEnter?.(room.id);
+      if (room.source === 'backend') await enter(room, {}, current);
     });
   const handleSubscribe = () =>
     run(async (current) => {
       if (dialog?.kind !== 'subscribe') return;
       try {
-        await subscribeRoom(dialog.roomId);
+        const subscription = await subscribeRoom(dialog.room);
+        if (!subscription.subscribed) throw new Error('알림 신청 상태를 확인할 수 없습니다.');
       } catch (error) {
         if (
           isAxiosError<ApiErrorResponse>(error) &&
-          error.response?.data.code === 'NOTIFICATION_ALREADY_SUBSCRIBED'
+          error.response?.data?.code === 'NOTIFICATION_ALREADY_SUBSCRIBED'
         ) {
-          const subscription = await getSubscription(dialog.roomId);
+          const subscription = await getSubscription(dialog.room);
           if (current() && subscription.subscribed) {
             setDialog({ ...dialog, kind: 'subscribed' });
             return;
@@ -94,24 +122,7 @@ export const useRoomEntry = (onEnter?: (roomId: string) => void) => {
   const handleEnter = (privateCode: string) =>
     run(async (current) => {
       if (dialog?.kind !== 'code') return;
-      try {
-        await joinPrivateRoom(dialog.roomId, { privateCode });
-      } catch (error) {
-        if (
-          current() &&
-          isAxiosError<ApiErrorResponse>(error) &&
-          error.response?.data.code === 'ROOM_FULL'
-        ) {
-          setDialog({ kind: 'full' });
-          return;
-        }
-        // Includes PRIVATE_CODE_REQUIRED, INVALID_PRIVATE_CODE and ROOM_NOT_JOINABLE.
-        throw error;
-      }
-      if (current()) {
-        onEnter?.(dialog.roomId);
-        handleClose();
-      }
+      await enter(dialog.room, { privateCode }, current);
     });
   return { dialog, error, isPending, handleOpen, handleClose, handleSubscribe, handleEnter };
 };

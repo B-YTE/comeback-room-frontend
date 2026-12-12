@@ -149,7 +149,7 @@ export const handlers = [
       ? success(detail(room), 'WATCHING_ROOM_RETRIEVED', '시청방을 성공적으로 조회했습니다.')
       : failure(
           404,
-          'ROOM_NOT_FOUND',
+          'WATCHING_ROOM_NOT_FOUND',
           '존재하지 않는 시청방입니다.',
           `/api/v1/watching-rooms/${params.id}`,
         );
@@ -186,15 +186,14 @@ export const handlers = [
     await delay(250);
     const room = findRoom(roomId);
     if (!room) return failure(404, 'WATCHING_ROOM_NOT_FOUND', '존재하지 않는 시청방입니다.', path);
-    if (subscribedIds.has(roomId))
+    if (detail(room).joinable || room.status === 'ENDED')
       return failure(
         409,
-        'NOTIFICATION_ALREADY_SUBSCRIBED',
-        '이미 알림 신청한 시청방입니다.',
+        'NOTIFICATION_SUBSCRIPTION_CLOSED',
+        '알림 신청 기간이 지난 시청방입니다.',
         path,
       );
-    // The published spec repeats this code for an already started room.
-    if (detail(room).joinable || room.status === 'ENDED')
+    if (subscribedIds.has(roomId))
       return failure(
         409,
         'NOTIFICATION_ALREADY_SUBSCRIBED',
@@ -215,12 +214,17 @@ export const handlers = [
     const room = findRoom(roomId);
     const body: unknown = await request.json();
     await delay(250);
-    if (!room) return failure(404, 'ROOM_NOT_FOUND', '존재하지 않는 시청방입니다.', path);
+    if (!room) return failure(404, 'WATCHING_ROOM_NOT_FOUND', '존재하지 않는 시청방입니다.', path);
     const state = detail(room);
     if (!state.joinable)
-      return failure(409, 'ROOM_NOT_JOINABLE', '지금은 입장할 수 없는 시청방입니다.', path);
+      return failure(
+        409,
+        'WATCHING_ROOM_NOT_JOINABLE',
+        '지금은 입장할 수 없는 시청방입니다.',
+        path,
+      );
     if ((state.currentParticipants ?? 0) >= state.maxParticipants)
-      return failure(409, 'ROOM_FULL', '시청방 정원이 가득 찼습니다.', path);
+      return failure(409, 'WATCHING_ROOM_FULL', '시청방 정원이 가득 찼습니다.', path);
     const code =
       body && typeof body === 'object' && 'privateCode' in body ? body.privateCode : null;
     const requiresCode =
@@ -237,7 +241,8 @@ export const handlers = [
         status: room.status,
         serverTime: state.serverTime,
         ticket: 'mock-only-ticket',
-        ticketExpiresInSeconds: 30,
+        tabId: 'mock-only-tab',
+        ticketExpiresInSeconds: 10,
       },
       'WATCHING_ROOM_JOINED',
       '시청방에 입장했습니다.',

@@ -1,3 +1,4 @@
+import { api } from '@/shared/api/axios';
 import { pendingApi } from '@/shared/api/pendingApi';
 import type {
   JoinRoomDto,
@@ -5,12 +6,30 @@ import type {
   RoomDetailDto,
   SubscriptionDto,
 } from '@/features/room/types/roomApi';
+import type { RoomEntryTarget } from '@/features/room/types/roomEntry';
+import type { ApiResponse } from '@/types/api';
 
-// Correspond to /api/v1/watching-rooms/{roomId}[/{suffix}].
-export const getRoomDetail = (id: string) => pendingApi<RoomDetailDto>(`rooms/${id}`);
-export const getSubscription = (id: string) =>
-  pendingApi<SubscriptionDto>(`rooms/${id}/notification-subscription`);
-export const subscribeRoom = (id: string) =>
-  pendingApi<SubscriptionDto>(`rooms/${id}/notification-subscription`, { method: 'POST' });
-export const joinPrivateRoom = (id: string, data: JoinRoomRequest) =>
-  pendingApi<JoinRoomDto>(`rooms/${id}/participants`, { method: 'POST', data });
+const requestRoom = async <T>(
+  { id, source }: RoomEntryTarget,
+  suffix = '',
+  method: 'GET' | 'POST' = 'GET',
+  data?: JoinRoomRequest,
+): Promise<T> => {
+  const path = `${encodeURIComponent(id)}${suffix}`;
+  if (source === 'mock') return pendingApi<T>(`rooms/${path}`, { method, data });
+
+  const response = await api.request<ApiResponse<T>>({
+    url: `/api/v1/watching-rooms/${path}`,
+    method,
+    data,
+  });
+  return response.data.data;
+};
+
+export const getRoomDetail = (room: RoomEntryTarget) => requestRoom<RoomDetailDto>(room);
+export const getSubscription = (room: RoomEntryTarget) =>
+  requestRoom<SubscriptionDto>(room, '/notification-subscription');
+export const subscribeRoom = (room: RoomEntryTarget) =>
+  requestRoom<SubscriptionDto>(room, '/notification-subscription', 'POST');
+export const joinRoom = (room: RoomEntryTarget, data: JoinRoomRequest) =>
+  requestRoom<JoinRoomDto>(room, '/participants', 'POST', data);
