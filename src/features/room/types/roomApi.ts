@@ -54,3 +54,36 @@ export interface JoinRoomDto {
   tabId: string;
   ticketExpiresInSeconds: number;
 }
+
+export interface PopularRoomDto {
+  roomId: number;
+  title: string;
+  videoTitle: string;
+  videoThumbnailUrl: string;
+  videoDurationSeconds: number;
+  host: { memberId: number; nickname: string; profileImageUrl: string | null };
+  startAt: string;
+  endAt: string;
+  totalParticipants: number;
+}
+
+export type RoomEventDto =
+  | {
+      type: 'PARTICIPANT_COUNT_CHANGED';
+      roomId: number;
+      serverTime: string;
+      payload: { currentParticipants: number };
+    }
+  | {
+      type: 'ROOM_STARTED' | 'ROOM_ENDED' | 'ROOM_DELETED';
+      roomId: number;
+      serverTime: string;
+      payload: null;
+    };
+
+export interface ParticipantDto {
+  memberId: number;
+  nickname: string;
+  profileImageUrl: string | null;
+  isHost: boolean;
+}

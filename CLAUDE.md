@@ -5,28 +5,27 @@
 
 ## 기술 스택
 
-| 영역            | 기술                                                    | 용도                                                   |
-| --------------- | ------------------------------------------------------- | ------------------------------------------------------ |
-| 언어            | TypeScript (strict)                                     | 전체                                                   |
-| 프레임워크      | React + Vite                                            | SPA                                                    |
-| 라우팅          | React Router                                            | 페이지 이동                                            |
-| 서버 상태       | TanStack Query                                          | 시청방 목록, 리포트, 마이페이지 API                    |
-| 클라이언트 상태 | Zustand                                                 | 로그인 유저, 시청방 상태(재생 위치, 참여자, 방장 여부) |
-| 스타일          | Tailwind CSS                                            | 전체 UI, 디자인 토큰                                   |
-| HTTP            | axios                                                   | API 요청, 토큰 인터셉터                                |
-| 실시간 통신     | @stomp/stompjs 또는 socket.io-client (백엔드와 합의 전) | 채팅, 리액션, 투표, 재생 동기화, 알림                  |
-| 영상            | YouTube IFrame Player API                               | 시청방 플레이어 제어                                   |
-| 폼·검증         | React Hook Form + Zod                                   | 회원가입, 시청방 생성, 투표 생성                       |
-| 차트            | Recharts                                                | 종료 리포트(리액션 타임라인, 투표 결과)                |
-| API 목업        | MSW                                                     | 백엔드 API 완성 전 화면 개발                           |
-| 코드 품질       | ESLint, Prettier, Husky, lint-staged                    | 커밋 전 자동 검사                                      |
-| 배포            | Vercel                                                  | develop 미리보기, main 운영                            |
+| 영역            | 기술                                 | 용도                                                        |
+| --------------- | ------------------------------------ | ----------------------------------------------------------- |
+| 언어            | TypeScript (strict)                  | 전체                                                        |
+| 프레임워크      | React + Vite                         | SPA                                                         |
+| 라우팅          | React Router                         | 페이지 이동                                                 |
+| 서버 상태       | TanStack Query                       | 시청방 목록, 리포트, 마이페이지 API                         |
+| 클라이언트 상태 | Zustand                              | 로그인 유저, 시청방 상태(재생 위치, 참여자, 방장 여부)      |
+| 스타일          | Tailwind CSS                         | 전체 UI, 디자인 토큰                                        |
+| HTTP            | axios                                | API 요청, 토큰 인터셉터                                     |
+| 실시간 통신     | @stomp/stompjs (WebSocket + STOMP)   | 시청방 이벤트, 채팅, 리액션, 투표, 재생 동기화 (알림은 SSE) |
+| 영상            | YouTube IFrame Player API            | 시청방 플레이어 제어                                        |
+| 폼·검증         | React Hook Form + Zod                | 회원가입, 시청방 생성, 투표 생성                            |
+| 차트            | Recharts                             | 종료 리포트(리액션 타임라인, 투표 결과)                     |
+| API 목업        | MSW                                  | 백엔드 API 완성 전 화면 개발                                |
+| 코드 품질       | ESLint, Prettier, Husky, lint-staged | 커밋 전 자동 검사                                           |
+| 배포            | Vercel                               | develop 미리보기, main 운영                                 |
 
 새 라이브러리는 위 목록에 없으면 추가하기 전에 사용자에게 먼저 확인한다.
 
 ### 미정 사항 (확정 전에는 임의로 결정하지 말고 확인할 것)
 
-- 실시간 통신 방식 (WebSocket + STOMP / Socket.IO)
 - API 명세 도구와 공통 응답 형식
 - 인증 방식 (Access Token 저장 위치, 구글 로그인 리다이렉트 흐름)
 
@@ -186,6 +185,13 @@ src/
 - 미정: Access Token 저장 위치(메모리 vs localStorage). Refresh Token은 httpOnly 쿠키 권장
 - 구글 로그인 콜백 URL과 프론트 리다이렉트 경로는 백엔드와 합의
 - 개발 단계 CORS 허용 도메인: `localhost:5173`, 배포 도메인
+
+### 실시간 통신 (확정, 노션 명세 기준)
+
+- WebSocket + STOMP. 주소는 `/ws/watching-rooms`, 구독은 `/sub/watching-rooms/{roomId}/...`, 송신은 `/pub/watching-rooms/{roomId}/...`
+- 참가 API(`POST /api/v1/watching-rooms/{roomId}/participants`)에서 받은 `ticket`을 STOMP CONNECT 헤더에 담는다. ticket은 일회용(10초)이라 재연결할 때마다 참가 API를 다시 부른다
+- 탭 하나에 연결 하나(`shared/socket/createRoomSocket.ts`). 시청방 이벤트·채팅·리액션은 같은 연결 위에서 구독한다
+- 알림은 웹소켓이 아니라 SSE(`GET /api/v1/notifications/stream`)
 
 ### 시청방 동기화 흐름
 

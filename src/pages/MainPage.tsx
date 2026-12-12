@@ -7,11 +7,8 @@ import {
 } from '@/features/room/components/RoomFilterDialog';
 
 import { PrivateRoomEntryDialog } from '@/features/room/components/PrivateRoomEntryDialog';
+import { PopularRoomsSection } from '@/features/room/components/PopularRoomsSection';
 import { RoomSearchEmpty } from '@/features/room/components/RoomSearchEmpty';
-
-import popular1 from '@/assets/home/popular-1.png';
-import popular2 from '@/assets/home/popular-2.png';
-import popular3 from '@/assets/home/popular-3.png';
 
 import room1 from '@/assets/home/room-1.png';
 import room2 from '@/assets/home/room-2.png';
@@ -28,13 +25,6 @@ import filterIcon from '@/assets/home/filter.svg';
 type RoomStatus = 'live' | 'scheduled';
 type RoomFilter = 'all' | RoomStatus;
 
-type Video = {
-  id: number;
-  title: string;
-  artist: string;
-  thumbnail: string;
-};
-
 type ViewingRoom = {
   id: number;
   title: string;
@@ -45,27 +35,6 @@ type ViewingRoom = {
   viewers: number;
   capacity: number;
 };
-
-const popularVideos: Video[] = [
-  {
-    id: 1,
-    title: '같이 봐요',
-    artist: 'aespa',
-    thumbnail: popular1,
-  },
-  {
-    id: 2,
-    title: '같이 봐요',
-    artist: 'aespa',
-    thumbnail: popular2,
-  },
-  {
-    id: 3,
-    title: '같이 봐요',
-    artist: 'aespa',
-    thumbnail: popular3,
-  },
-];
 
 const roomImages = [room1, room2, room3, room4, room5, room6, room7, room8, room9];
 
@@ -79,38 +48,6 @@ const viewingRooms: ViewingRoom[] = Array.from({ length: 9 }, (_, index) => ({
   viewers: 291,
   capacity: 300,
 }));
-
-function PopularVideoCard({ video }: { video: Video }) {
-  return (
-    <Link to={`/rooms/${video.id}`} className="block min-w-0 cursor-pointer">
-      <div className="aspect-video overflow-hidden rounded-medium bg-background-subtle">
-        <img
-          src={video.thumbnail}
-          alt={`${video.artist} 영상`}
-          className="h-full w-full object-cover"
-        />
-      </div>
-
-      <div className="flex items-center gap-3 pt-4">
-        <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-engagement-solid typo-label-medium text-static-white">
-          ae
-        </div>
-
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <strong className="typo-label-large text-label-strong">{video.title}</strong>
-            <span className="typo-caption text-label-assistive">방장</span>
-            <span className="typo-caption text-label-neutral">방장 이름</span>
-          </div>
-
-          <p className="mt-1 truncate typo-caption text-label-assistive">
-            {video.artist} · [ae:scenes] 사진을 부르는 비주얼
-          </p>
-        </div>
-      </div>
-    </Link>
-  );
-}
 
 function ViewingRoomCard({ room }: { room: ViewingRoom }) {
   return (
@@ -200,28 +137,7 @@ export const MainPage = () => {
             </div>
           </section>
 
-          {/* 인기 영상 */}
-          <section className="mb-16">
-            <div className="mb-8 flex items-center justify-between">
-              <h2 className="typo-heading-semibold-36 text-label-strong">
-                이번 주 <span className="text-primary-normal">인기 영상</span>
-              </h2>
-
-              <button
-                type="button"
-                className="flex items-center gap-2 typo-label-medium text-label-neutral hover:text-label-strong"
-              >
-                전체 보기
-                <span aria-hidden="true">›</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {popularVideos.map((video) => (
-                <PopularVideoCard key={video.id} video={video} />
-              ))}
-            </div>
-          </section>
+          <PopularRoomsSection />
         </>
       )}
 

@@ -3,6 +3,7 @@ import { pendingApi } from '@/shared/api/pendingApi';
 import type {
   JoinRoomDto,
   JoinRoomRequest,
+  ParticipantDto,
   RoomDetailDto,
   SubscriptionDto,
 } from '@/features/room/types/roomApi';
@@ -12,7 +13,7 @@ import type { ApiResponse } from '@/types/api';
 const requestRoom = async <T>(
   { id, source }: RoomEntryTarget,
   suffix = '',
-  method: 'GET' | 'POST' = 'GET',
+  method: 'GET' | 'POST' | 'DELETE' = 'GET',
   data?: JoinRoomRequest,
 ): Promise<T> => {
   const path = `${encodeURIComponent(id)}${suffix}`;
@@ -33,3 +34,7 @@ export const subscribeRoom = (room: RoomEntryTarget) =>
   requestRoom<SubscriptionDto>(room, '/notification-subscription', 'POST');
 export const joinRoom = (room: RoomEntryTarget, data: JoinRoomRequest) =>
   requestRoom<JoinRoomDto>(room, '/participants', 'POST', data);
+export const getParticipants = async (room: RoomEntryTarget) =>
+  (await requestRoom<{ participants: ParticipantDto[] }>(room, '/participants')).participants;
+export const leaveRoom = (room: RoomEntryTarget, tabId: string) =>
+  requestRoom<null>(room, `/participants?tabId=${encodeURIComponent(tabId)}`, 'DELETE');
