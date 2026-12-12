@@ -7,13 +7,12 @@ export interface HistoryRoomDto {
   videoTitle: string;
   videoThumbnailUrl: string;
   videoDurationSeconds: number;
-  status: Exclude<RoomStatus, 'SCHEDULED'>;
+  status: RoomStatus;
   startAt: string;
   tags: string[];
 }
 
-export interface CreatedRoomDto extends Omit<HistoryRoomDto, 'status'> {
-  status: RoomStatus;
+export interface CreatedRoomDto extends HistoryRoomDto {
   privateCode: string | null;
   deletable: boolean;
 }

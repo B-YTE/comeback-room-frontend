@@ -1,19 +1,24 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { MY_ROOM_SOURCE } from '@/features/room/api/myRoomPage';
 import { useEffect, useRef, useState } from 'react';
 
 import { RoomEntryDialog } from '@/features/room/components/RoomEntryDialog';
 import { useRoomEntry } from '@/features/room/hooks/useRoomEntry';
 import { ArtistFilter } from '@/features/room/components/ArtistFilter';
 import { ViewingRoomCard } from '@/features/room/components/ViewingRoomCard';
-import { useViewingList } from '@/features/room/hooks/useViewingList';
+import { HistoryStatusError } from '@/features/room/api/roomMapping';
+import { useViewingList, viewingListKey } from '@/features/room/hooks/useViewingList';
 import { Button } from '@/shared/ui/Button';
 
 export const ViewingListContent = () => {
+  const client = useQueryClient();
   const entry = useRoomEntry();
   const [selected, setSelected] = useState('전체');
   const {
     data,
     isPending,
     isError,
+    error,
     isFetchNextPageError,
     isFetching,
     hasNextPage,
@@ -22,12 +27,9 @@ export const ViewingListContent = () => {
   } = useViewingList(selected);
   const allHistory = useViewingList('전체');
   const sentinel = useRef<HTMLDivElement>(null);
-  const rooms = [
+  const visibleRooms = [
     ...new Map(data?.pages.flatMap((page) => page.items).map((room) => [room.id, room])).values(),
   ];
-  // 예상 밖 상태는 변환하지 않고 제외하며 계약 불일치를 화면에 알린다.
-  const hasInvalidStatus = rooms.some((room) => room.status !== 'live' && room.status !== 'ended');
-  const visibleRooms = rooms.filter((room) => room.status === 'live' || room.status === 'ended');
   const isHistoryEmpty =
     allHistory.isSuccess &&
     !allHistory.isFetching &&
@@ -54,7 +56,15 @@ export const ViewingListContent = () => {
           함께했던 시청방의 순간을 다시 만나보세요.
         </p>
       </header>
-      <ArtistFilter selected={selected} onSelect={setSelected} />
+      <ArtistFilter
+        selected={selected}
+        onSelect={(artist) => {
+          if (artist === selected) return;
+          // 빈 목록 구분을 위해 전체 쿼리는 필터를 바꿔도 마운트되어 있다.
+          if (artist === '전체') void client.resetQueries({ queryKey: viewingListKey(artist) });
+          setSelected(artist);
+        }}
+      />
       {visibleRooms.length > 0 && (
         <ul aria-label="내 시청 목록" className="flex flex-col gap-8">
           {visibleRooms.map((room) => (
@@ -69,11 +79,15 @@ export const ViewingListContent = () => {
       )}
       {(isError || (visibleRooms.length === 0 && allHistory.isError)) && (
         <div role="alert" className="flex flex-col items-start gap-6 py-16">
-          <p>시청 목록을 불러오지 못했습니다.</p>
+          <p>
+            {error instanceof HistoryStatusError
+              ? error.message
+              : '시청 목록을 불러오지 못했습니다.'}
+          </p>
           <Button
             onClick={() => {
               void (isFetchNextPageError ? fetchNextPage({ cancelRefetch: false }) : refetch());
-              if (allHistory.isError) void allHistory.refetch();
+              if (selected !== '전체' && allHistory.isError) void allHistory.refetch();
             }}
             className="w-auto"
           >
@@ -86,7 +100,6 @@ export const ViewingListContent = () => {
         !isError &&
         allHistory.isSuccess &&
         !allHistory.isFetching &&
-        !hasInvalidStatus &&
         visibleRooms.length === 0 &&
         !hasNextPage && (
           <p role="status" className="py-16 text-center typo-heading-h4 text-label-neutral">
@@ -108,16 +121,13 @@ export const ViewingListContent = () => {
           error={entry.error}
         />
       )}
-      {hasInvalidStatus && (
-        <p role="alert" className="typo-body-medium text-label-neutral">
-          시청 기록에 지원하지 않는 상태가 포함되어 있습니다. 목록을 다시 확인해주세요.
+      {MY_ROOM_SOURCE === 'mock' && (
+        <p className="typo-body-medium text-label-assistive">
+          {import.meta.env.DEV
+            ? '개발용 예시 목록입니다.'
+            : '시청 기록 조회는 서버 구현을 기다리고 있습니다.'}
         </p>
       )}
-      <p className="typo-body-medium text-label-assistive">
-        {import.meta.env.DEV
-          ? '개발용 예시 목록입니다.'
-          : '시청 기록 조회는 서버 구현을 기다리고 있습니다.'}
-      </p>
     </div>
   );
 };

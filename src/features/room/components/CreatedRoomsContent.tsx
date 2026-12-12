@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { MY_ROOM_SOURCE } from '@/features/room/api/myRoomPage';
+import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { deleteCreatedRoom } from '@/features/room/api/createdRooms';
-import { getErrorMessage } from '@/shared/api/getErrorMessage';
+import { deleteCreatedRoom, getDeleteError } from '@/features/room/api/createdRooms';
 
 import { RoomEntryDialog } from '@/features/room/components/RoomEntryDialog';
 import { useRoomEntry } from '@/features/room/hooks/useRoomEntry';
@@ -39,14 +39,20 @@ export const CreatedRoomsContent = () => {
   const allRooms = useCreatedRooms('전체', 0);
   const isListEmpty = allRooms.isSuccess && !allRooms.isFetching && allRooms.data.totalPages === 0;
   const pageCount = data?.totalPages ?? 0;
-  const currentPage = page;
+  if (data && !isFetching && !isError && page > Math.max(1, pageCount)) {
+    setPage(Math.max(1, pageCount));
+  }
   const visibleRooms = data?.rooms ?? [];
+  const deletingRef = useRef(false);
   const deletion = useMutation({
+    onSettled: () => {
+      deletingRef.current = false;
+    },
     mutationFn: deleteCreatedRoom,
     onSuccess: async () => {
       setDeleting(null);
-      if (visibleRooms.length === 1 && page > 1) setPage(page - 1);
-      await client.invalidateQueries({ queryKey: ['created-rooms'] });
+
+      await client.invalidateQueries({ queryKey: ['created-rooms', MY_ROOM_SOURCE] });
     },
   });
 
@@ -79,7 +85,7 @@ export const CreatedRoomsContent = () => {
             className="w-auto"
             onClick={() => {
               void refetch();
-              void allRooms.refetch();
+              if (selected !== '전체' || page !== 1) void allRooms.refetch();
             }}
           >
             다시 시도
@@ -126,7 +132,7 @@ export const CreatedRoomsContent = () => {
             ))}
           </ul>
           <div className="mt-10">
-            <Pagination page={currentPage} pageCount={pageCount} onPageChange={setPage} />
+            <Pagination page={page} pageCount={pageCount} onPageChange={setPage} />
           </div>
         </>
       )}
@@ -145,22 +151,28 @@ export const CreatedRoomsContent = () => {
       {deleting && (
         <DeleteRoomDialog
           title={deleting.title}
-          onClose={() => setDeleting(null)}
+          onClose={() => {
+            if (!deletion.isPending) setDeleting(null);
+          }}
           isPending={deletion.isPending}
-          error={deletion.isError ? getErrorMessage(deletion.error) : undefined}
+          error={deletion.isError ? getDeleteError(deletion.error) : undefined}
           onConfirm={() => {
             const currentRoom = visibleRooms.find((room) => room.id === deleting.id);
-            if (!deletion.isPending && currentRoom && canDeleteRoom(currentRoom)) {
-              deletion.mutate(currentRoom.id);
+            if (!deletingRef.current && currentRoom && canDeleteRoom(currentRoom)) {
+              // React가 확인 버튼을 비활성화하기 전의 연속 클릭도 차단한다.
+              deletingRef.current = true;
+              deletion.mutate(currentRoom);
             }
           }}
         />
       )}
-      <p className="typo-body-medium text-label-assistive">
-        {import.meta.env.DEV
-          ? '개발용 예시 목록입니다. 변경 사항은 실제 서버에 저장되지 않습니다.'
-          : '생성한 시청방 조회는 서버 구현을 기다리고 있습니다.'}
-      </p>
+      {MY_ROOM_SOURCE === 'mock' && (
+        <p className="typo-body-medium text-label-assistive">
+          {import.meta.env.DEV
+            ? '개발용 예시 목록입니다. 변경 사항은 실제 서버에 저장되지 않습니다.'
+            : '생성한 시청방 조회는 서버 구현을 기다리고 있습니다.'}
+        </p>
+      )}
     </div>
   );
 };
