@@ -15,7 +15,7 @@ const failure = (status: number, code: string, message: string, path: string): R
     { status, code, message, path, timestamp: new Date().toISOString() },
     { status },
   );
-const normalizeTag = (tag: string) => tag.replace(/\s/g, '').toUpperCase();
+const normalizeTag = (tag: string) => tag.replace(/ /g, '').toUpperCase();
 const listResponse = async <T extends HistoryRoomDto | CreatedRoomDto>(
   request: Request,
   items: T[],

@@ -1,6 +1,7 @@
 import type { RoomEntryTarget } from '@/features/room/types/roomEntry';
 
 export interface ViewingRoom extends RoomEntryTarget {
+  source: 'mock' | 'backend';
   title: string;
   description: string;
   thumbnail: string;

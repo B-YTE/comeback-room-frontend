@@ -16,7 +16,7 @@ export const mapHistoryRoom = (room: HistoryRoomDto) => ({
   duration: formatDuration(room.videoDurationSeconds),
   tags: room.tags,
   viewedAt: roomTime(room.startAt),
-  status: room.status === 'LIVE' ? ('live' as const) : ('ended' as const),
+  status: historyStatus(room.status),
   isPrivate: !room.isPublic,
 });
 
@@ -33,3 +33,13 @@ export const mapCreatedRoom = (room: CreatedRoomDto) => ({
   entryCode: room.privateCode ?? undefined,
   deletable: room.deletable,
 });
+
+export class HistoryStatusError extends Error {}
+
+const historyStatus = (status: HistoryRoomDto['status']): 'live' | 'ended' => {
+  if (status === 'LIVE') return 'live';
+  if (status === 'ENDED') return 'ended';
+  throw new HistoryStatusError(
+    '시청 기록에 지원하지 않는 상태가 포함되어 있습니다. 목록을 다시 확인해주세요.',
+  );
+};
