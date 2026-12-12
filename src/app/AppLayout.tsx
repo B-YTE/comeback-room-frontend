@@ -1,8 +1,7 @@
-import { useState } from 'react';
 import { Outlet, useNavigate } from 'react-router-dom';
 
 import { NotificationPanel } from '@/features/notification/components/NotificationPanel';
-import { notifications as sampleNotifications } from '@/mocks/notifications';
+import { useNotifications } from '@/features/notification/hooks/useNotifications';
 import { Navbar } from '@/shared/ui/Navbar';
 import { useAuthStore } from '@/stores/useAuthStore';
 
@@ -13,12 +12,7 @@ const NOTIFICATION_PANEL_ID = 'notification-panel';
 export const AppLayout = () => {
   const navigate = useNavigate();
   const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
-  // shortcut: 알림 API·실시간 연동 전이라 목업을 로컬 상태로 둔다, API 확정 시 TanStack Query로 바꾼다.
-  const [notifications, setNotifications] = useState(sampleNotifications);
-  const handleReadAll = () =>
-    setNotifications((current) =>
-      current.map((notification) => ({ ...notification, isRead: true })),
-    );
+  const notifications = useNotifications();
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -26,15 +20,9 @@ export const AppLayout = () => {
         user={isLoggedIn ? { nickname: GUEST_NICKNAME } : null}
         onSearch={(keyword) => navigate(`/?keyword=${encodeURIComponent(keyword)}`)}
         notificationPanelId={NOTIFICATION_PANEL_ID}
-        hasUnreadNotification={notifications.some((notification) => !notification.isRead)}
+        hasUnreadNotification={(notifications.data?.pages[0]?.unreadCount ?? 0) > 0}
       />
-      {isLoggedIn && (
-        <NotificationPanel
-          id={NOTIFICATION_PANEL_ID}
-          notifications={notifications}
-          onReadAll={handleReadAll}
-        />
-      )}
+      {isLoggedIn && <NotificationPanel id={NOTIFICATION_PANEL_ID} />}
       <main className="mx-auto flex w-full max-w-480 flex-1 flex-col px-16">
         <Outlet />
       </main>
