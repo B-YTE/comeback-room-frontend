@@ -1,4 +1,6 @@
+import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import previewImage from '@/assets/home/popular-1.png';
 import globeIcon from '@/assets/home/globe.svg';
@@ -11,6 +13,8 @@ import peopleIcon from '@/assets/home/people.svg';
 import { TextField } from '@/shared/ui/TextField';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
+import { getErrorMessage } from '@/shared/api/getErrorMessage';
+import { createRoom } from '@/features/room/api/createRoom';
 
 type RoomVisibility = 'public' | 'private';
 
@@ -25,6 +29,13 @@ export const CreateRoomContent = () => {
   const [startDate, setStartDate] = useState('');
   const [startTime, setStartTime] = useState('21:00');
   const [isCancelOpen, setIsCancelOpen] = useState(false);
+  const navigate = useNavigate();
+  const creation = useMutation({
+    mutationFn: createRoom,
+    // 방은 예정(SCHEDULED) 상태로 생기므로 바로 입장하지 않고 내가 만든 시청방 목록으로 보낸다
+    onSuccess: () => navigate('/mypage/created-rooms'),
+    onError: (error) => alert(getErrorMessage(error)),
+  });
 
   const isPrivate = visibility === 'private';
 
@@ -48,8 +59,15 @@ export const CreateRoomContent = () => {
       return;
     }
 
-    // TODO: 백엔드 시청방 생성 API 연결
-    alert('UI 구현 단계입니다. 실제 시청방은 아직 생성되지 않습니다.');
+    creation.mutate({
+      title: title.trim(),
+      videoUrl: youtubeUrl.trim(),
+      isPublic: !isPrivate,
+      privateCode: isPrivate ? inviteCode : null,
+      maxParticipants: Number(capacity),
+      startAt: `${startDate}T${startTime}:00`,
+      tags,
+    });
   };
 
   return (
@@ -115,6 +133,7 @@ export const CreateRoomContent = () => {
                 id="room-tag"
                 placeholder="태그를 입력하고 Enter를 눌러 추가하세요. (예. 카리나)"
                 value={tagInput}
+                maxLength={20}
                 disabled={tags.length >= 10}
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={addTag}
@@ -206,6 +225,7 @@ export const CreateRoomContent = () => {
                   id="capacity"
                   type="number"
                   min={1}
+                  max={500}
                   required
                   placeholder="예: 500명"
                   value={capacity}
@@ -333,6 +353,7 @@ export const CreateRoomContent = () => {
                 type="submit"
                 form="create-room-form"
                 variant="primary"
+                disabled={creation.isPending}
                 className="flex-[1.5]"
               >
                 방 만들기
