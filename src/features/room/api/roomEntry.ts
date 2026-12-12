@@ -3,6 +3,7 @@ import { pendingApi } from '@/shared/api/pendingApi';
 import type {
   JoinRoomDto,
   JoinRoomRequest,
+  ParticipantDto,
   RoomDetailDto,
   SubscriptionDto,
 } from '@/features/room/types/roomApi';
@@ -33,3 +34,5 @@ export const subscribeRoom = (room: RoomEntryTarget) =>
   requestRoom<SubscriptionDto>(room, '/notification-subscription', 'POST');
 export const joinRoom = (room: RoomEntryTarget, data: JoinRoomRequest) =>
   requestRoom<JoinRoomDto>(room, '/participants', 'POST', data);
+export const getParticipants = async (room: RoomEntryTarget) =>
+  (await requestRoom<{ participants: ParticipantDto[] }>(room, '/participants')).participants;

@@ -80,3 +80,10 @@ export type RoomEventDto =
       serverTime: string;
       payload: null;
     };
+
+export interface ParticipantDto {
+  memberId: number;
+  nickname: string;
+  profileImageUrl: string | null;
+  isHost: boolean;
+}
