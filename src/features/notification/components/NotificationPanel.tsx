@@ -50,7 +50,7 @@ export const NotificationPanel = ({ id }: NotificationPanelProps) => {
       aria-label="알림"
       // shortcut: 화면 오른쪽 위에 고정, 상단바 폭(max-w-480)을 넘는 화면에서는 버튼과 떨어진다. CSS anchor positioning 지원이 넓어지면 버튼에 붙인다.
       // 라운드는 Figma 30.83px(÷1.5)로 맞는 토큰이 없어 직접 넣었다.
-      className="inset-auto top-34 right-16 m-0 h-351.25 max-h-[calc(100dvh_-_7rem)] w-188.75 max-w-[calc(100%_-_2rem)] flex-col gap-8 overflow-hidden rounded-[20.55px] border border-line-strong bg-background-surface px-8.5 pt-9.5 pb-7.5 text-label-normal open:flex"
+      className="inset-auto top-48 right-6 lg:top-34 lg:right-16 m-0 h-351.25 max-h-[calc(100dvh_-_9rem)] lg:max-h-[calc(100dvh_-_7rem)] w-188.75 max-w-[calc(100%_-_2rem)] flex-col gap-8 overflow-hidden rounded-[20.55px] border border-line-strong bg-background-surface px-8.5 pt-9.5 pb-7.5 text-label-normal open:flex"
     >
       <div className="flex items-center justify-between border-b border-line-strong pb-6">
         <h2 className="typo-heading-h1 text-label-strong">알림</h2>
