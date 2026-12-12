@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import { getRoomDetail, joinRoom } from '@/features/room/api/roomEntry';
+import { getRoomDetail, joinRoom, leaveRoom } from '@/features/room/api/roomEntry';
 import type { JoinRoomDto, RoomEventDto, RoomStatus } from '@/features/room/types/roomApi';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 import { createRoomSocket } from '@/shared/socket/createRoomSocket';
@@ -18,18 +18,23 @@ export const useRoomSocket = (roomId: string, initialEntry?: JoinRoomDto) => {
   useEffect(() => {
     const room = { id: roomId, source: 'backend' } as const;
     // Use the ticket from the entry dialog once; refreshes and reconnects call the join API again.
-    let ticket = initialEntry?.roomId === Number(roomId) ? initialEntry.ticket : undefined;
+    let entry = initialEntry?.roomId === Number(roomId) ? initialEntry : undefined;
+    // The tab to leave on unmount; set only once connected, so StrictMode's discarded mount leaves nothing.
+    let tabId: string | undefined;
+    let pendingTabId: string | undefined;
     const update = (next: Partial<RoomSocketState>) => setState((prev) => ({ ...prev, ...next }));
     const stop = (next: Partial<RoomSocketState>) => {
       update({ ...next, connection: 'closed' });
+      tabId = undefined;
       void client.deactivate();
     };
 
     const client = createRoomSocket(async () => {
       try {
-        const next = ticket ?? (await joinRoom(room, {})).ticket;
-        ticket = undefined;
-        return next;
+        const next = entry ?? (await joinRoom(room, {}));
+        entry = undefined;
+        pendingTabId = next.tabId;
+        return next.ticket;
       } catch (error) {
         // Deactivating here makes stompjs skip this connect attempt and stop retrying.
         stop({ error: getErrorMessage(error) });
@@ -38,6 +43,7 @@ export const useRoomSocket = (roomId: string, initialEntry?: JoinRoomDto) => {
     });
 
     client.onConnect = () => {
+      tabId = pendingTabId;
       update({ connection: 'connected', error: undefined });
       client.subscribe(`/sub/watching-rooms/${roomId}/events`, (message) => {
         const event = JSON.parse(message.body) as RoomEventDto;
@@ -78,7 +84,11 @@ export const useRoomSocket = (roomId: string, initialEntry?: JoinRoomDto) => {
     };
 
     client.activate();
-    return () => void client.deactivate();
+    return () => {
+      void client.deactivate();
+      // Leaving is best-effort: the page is gone, so there is nowhere to show an error.
+      if (tabId) leaveRoom(room, tabId).catch(() => undefined);
+    };
   }, [roomId, initialEntry]);
 
   return state;

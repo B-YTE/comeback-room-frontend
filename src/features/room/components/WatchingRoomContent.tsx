@@ -1,9 +1,10 @@
-import { useLocation, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import { useRoomParticipants } from '@/features/room/hooks/useRoomParticipants';
 import { useRoomSocket } from '@/features/room/hooks/useRoomSocket';
 import type { RoomPageState } from '@/features/room/types/roomEntry';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
+import { Button } from '@/shared/ui/Button';
 
 const STATUS_TEXT = {
   SCHEDULED: '시작 전 대기 중',
@@ -18,6 +19,7 @@ export const WatchingRoomContent = () => {
   const entry = (useLocation().state as RoomPageState | null)?.entry;
   const { connection, status, participants, error } = useRoomSocket(roomId, entry);
   const members = useRoomParticipants(roomId, connection === 'connected', participants);
+  const navigate = useNavigate();
 
   return (
     <main className="flex flex-col gap-3 py-12">
@@ -65,6 +67,10 @@ export const WatchingRoomContent = () => {
           {error}
         </p>
       )}
+      {/* Unmounting the page calls the leave API (useRoomSocket cleanup). */}
+      <Button variant="secondary" className="w-fit" onClick={() => navigate('/')}>
+        나가기
+      </Button>
     </main>
   );
 };
