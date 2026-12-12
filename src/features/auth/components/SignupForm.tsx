@@ -21,6 +21,8 @@ import { TextFieldButton } from '@/shared/ui/TextFieldButton';
 const PASSWORD_PATTERN = '(?=.*[A-Za-z])(?=.*\\d).{8,}';
 // 노션 명세: 영문 소문자·숫자·밑줄 4~20자, 자동 변환 없이 형식 오류로 처리
 const LOGIN_ID_PATTERN = '[a-z0-9_]{4,20}';
+const NICKNAME_PATTERN = '[가-힣A-Za-z0-9]{2,10}';
+const NICKNAME_RULE = '닉네임은 2~10자이며, 한글·영문·숫자만 사용할 수 있습니다.';
 
 const AGREEMENTS = [
   { name: 'termsAgreed', label: '[필수] 이용약관에 동의합니다.' },
@@ -121,6 +123,12 @@ export const SignupForm = () => {
   };
 
   const handleCheckNickname = async (event: MouseEvent<HTMLButtonElement>) => {
+    // 형식이 틀리면 서버의 일반 오류 문구 대신 규칙을 입력창 아래에 보여 준다
+    const field = event.currentTarget.form?.elements.namedItem('nickname');
+    if (field instanceof HTMLInputElement && field.validity.patternMismatch) {
+      setNicknameFeedback({ text: NICKNAME_RULE, isError: true });
+      return;
+    }
     const nicknameInput = getValidInput(event, 'nickname');
     if (!nicknameInput) return;
     try {
@@ -215,6 +223,8 @@ export const SignupForm = () => {
                 name="nickname"
                 autoComplete="nickname"
                 placeholder="닉네임을 입력해주세요"
+                pattern={NICKNAME_PATTERN}
+                title={NICKNAME_RULE}
                 required
               />
               <TextFieldButton onClick={handleCheckNickname}>중복 확인</TextFieldButton>
