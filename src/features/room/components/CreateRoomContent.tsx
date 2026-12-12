@@ -18,6 +18,9 @@ import { createRoom } from '@/features/room/api/createRoom';
 
 type RoomVisibility = 'public' | 'private';
 
+// 지금 기준 다음 정각 (14:35 → 15:00, 23:20 → 00:00)
+const getNextHour = () => `${String((new Date().getHours() + 1) % 24).padStart(2, '0')}:00`;
+
 export const CreateRoomContent = () => {
   const [title, setTitle] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
@@ -27,7 +30,7 @@ export const CreateRoomContent = () => {
   const [inviteCode, setInviteCode] = useState('');
   const [capacity, setCapacity] = useState('');
   const [startDate, setStartDate] = useState('');
-  const [startTime, setStartTime] = useState('21:00');
+  const [startTime, setStartTime] = useState(getNextHour);
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const navigate = useNavigate();
   const creation = useMutation({
@@ -237,7 +240,7 @@ export const CreateRoomContent = () => {
               <div>
                 <div>
                   <label className="mb-3 block font-medium">시작 시간</label>
-                  <div className="grid grid-cols-[1.8fr_1fr] gap-3">
+                  <div className="grid grid-cols-2 gap-3">
                     {/* 날짜 입력 */}
                     <div className="relative flex h-14 min-w-0 items-center gap-3 rounded-medium border border-line-normal px-4 focus-within:border-primary-normal">
                       <img src={calendarIcon} alt="" className="size-6 shrink-0" />
@@ -259,15 +262,14 @@ export const CreateRoomContent = () => {
                     </div>
 
                     {/* 시간 입력 */}
-                    <div className="relative flex h-14 min-w-0 items-center gap-3 rounded-medium border border-line-normal px-4 focus-within:border-primary-normal">
+                    <div className="flex h-14 min-w-0 items-center gap-3 rounded-medium border border-line-normal px-4 focus-within:border-primary-normal">
                       <img src={clockIcon} alt="" className="size-6 shrink-0" />
 
-                      <span className="text-sm text-label-neutral">{startTime}</span>
-
+                      {/* 보이는 입력창이라 키보드로 칠 수도 있고, 시계 아이콘으로 선택 창을 열 수도 있다 */}
                       <input
                         type="time"
                         aria-label="시작 시각"
-                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 [&::-webkit-calendar-picker-indicator]:absolute [&::-webkit-calendar-picker-indicator]:inset-0 [&::-webkit-calendar-picker-indicator]:h-full [&::-webkit-calendar-picker-indicator]:w-full"
+                        className="h-full min-w-0 flex-1 bg-transparent text-sm text-label-neutral scheme-dark outline-none"
                         value={startTime}
                         required
                         onChange={(e) => setStartTime(e.target.value)}
