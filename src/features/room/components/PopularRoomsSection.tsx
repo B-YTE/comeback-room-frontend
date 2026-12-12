@@ -4,8 +4,13 @@ import { usePopularRooms } from '@/features/room/hooks/usePopularRooms';
 import type { PopularRoomDto } from '@/features/room/types/roomApi';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 
-const PopularRoomCard = ({ room }: { room: PopularRoomDto }) => (
-  <Link to={`/rooms/${room.roomId}`} className="block min-w-0 cursor-pointer">
+const PopularRoomCard = ({ room, isFirst }: { room: PopularRoomDto; isFirst: boolean }) => (
+  <Link
+    to={
+      import.meta.env.DEV && isFirst ? '/rooms/1?preview=true&ui=replay' : `/rooms/${room.roomId}`
+    }
+    className="block min-w-0 cursor-pointer"
+  >
     <div className="aspect-video overflow-hidden rounded-medium bg-background-subtle">
       <img
         src={room.videoThumbnailUrl}
@@ -30,7 +35,9 @@ const PopularRoomCard = ({ room }: { room: PopularRoomDto }) => (
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-3">
           <strong className="typo-label-large text-label-strong">{room.title}</strong>
+
           <span className="typo-caption text-label-assistive">방장</span>
+
           <span className="typo-caption text-label-neutral">{room.host.nickname}</span>
         </div>
 
@@ -61,8 +68,8 @@ export const PopularRoomsSection = () => {
 
       {rooms && rooms.length > 0 ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {rooms.slice(0, 3).map((room) => (
-            <PopularRoomCard key={room.roomId} room={room} />
+          {rooms.slice(0, 3).map((room, index) => (
+            <PopularRoomCard key={room.roomId} room={room} isFirst={index === 0} />
           ))}
         </div>
       ) : (
