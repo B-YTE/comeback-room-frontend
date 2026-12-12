@@ -66,3 +66,17 @@ export interface PopularRoomDto {
   endAt: string;
   totalParticipants: number;
 }
+
+export type RoomEventDto =
+  | {
+      type: 'PARTICIPANT_COUNT_CHANGED';
+      roomId: number;
+      serverTime: string;
+      payload: { currentParticipants: number };
+    }
+  | {
+      type: 'ROOM_STARTED' | 'ROOM_ENDED' | 'ROOM_DELETED';
+      roomId: number;
+      serverTime: string;
+      payload: null;
+    };
