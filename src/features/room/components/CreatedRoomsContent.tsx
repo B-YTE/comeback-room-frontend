@@ -1,5 +1,5 @@
 import { MY_ROOM_SOURCE } from '@/features/room/api/myRoomPage';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteCreatedRoom, getDeleteError } from '@/features/room/api/createdRooms';
 
@@ -43,7 +43,11 @@ export const CreatedRoomsContent = () => {
     setPage(Math.max(1, pageCount));
   }
   const visibleRooms = data?.rooms ?? [];
+  const deletingRef = useRef(false);
   const deletion = useMutation({
+    onSettled: () => {
+      deletingRef.current = false;
+    },
     mutationFn: deleteCreatedRoom,
     onSuccess: async () => {
       setDeleting(null);
@@ -154,7 +158,9 @@ export const CreatedRoomsContent = () => {
           error={deletion.isError ? getDeleteError(deletion.error) : undefined}
           onConfirm={() => {
             const currentRoom = visibleRooms.find((room) => room.id === deleting.id);
-            if (!deletion.isPending && currentRoom && canDeleteRoom(currentRoom)) {
+            if (!deletingRef.current && currentRoom && canDeleteRoom(currentRoom)) {
+              // React가 확인 버튼을 비활성화하기 전의 연속 클릭도 차단한다.
+              deletingRef.current = true;
               deletion.mutate(currentRoom);
             }
           }}
