@@ -10,6 +10,8 @@
 
   html {
     color-scheme: dark;
+    /* 스크롤바 자리를 항상 비워 둬서 페이지 이동 시 레이아웃이 밀리지 않게 */
+    scrollbar-gutter: stable;
   }
 
   body {
