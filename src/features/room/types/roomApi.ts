@@ -54,3 +54,15 @@ export interface JoinRoomDto {
   tabId: string;
   ticketExpiresInSeconds: number;
 }
+
+export interface PopularRoomDto {
+  roomId: number;
+  title: string;
+  videoTitle: string;
+  videoThumbnailUrl: string;
+  videoDurationSeconds: number;
+  host: { memberId: number; nickname: string; profileImageUrl: string | null };
+  startAt: string;
+  endAt: string;
+  totalParticipants: number;
+}
