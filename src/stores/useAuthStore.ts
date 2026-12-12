@@ -4,11 +4,14 @@ import { create } from 'zustand';
 interface AuthState {
   accessToken: string | null;
   isLoggedIn: boolean;
-  setAccessToken: (token: string | null) => void;
+  logoutUnauthorized: boolean;
+  setAccessToken: (token: string | null, logoutUnauthorized?: boolean) => void;
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
   accessToken: null,
   isLoggedIn: false,
-  setAccessToken: (token) => set({ accessToken: token, isLoggedIn: token !== null }),
+  logoutUnauthorized: false,
+  setAccessToken: (token, logoutUnauthorized = false) =>
+    set({ accessToken: token, isLoggedIn: token !== null, logoutUnauthorized }),
 }));

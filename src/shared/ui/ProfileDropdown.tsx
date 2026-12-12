@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { useLogout } from '@/shared/hooks/useLogout';
 import { IconClock, IconHomeStroke, IconLogout, IconStock } from '@/shared/ui/icons';
 import { cn } from '@/shared/utils/cn';
 
@@ -27,6 +28,7 @@ const Avatar = ({ src }: { src?: string }) =>
 
 // Figma 612:7204. 알림과 같은 auto popover로 두 패널이 동시에 열리지 않게 한다.
 export const ProfileDropdown = ({ user }: { user: NavbarUser }) => {
+  const { logout, isPending, error } = useLogout('profile');
   const id = useId();
   const [open, setOpen] = useState(false);
 
@@ -83,13 +85,22 @@ export const ProfileDropdown = ({ user }: { user: NavbarUser }) => {
         <div className="border-t border-line-strong pt-2.5">
           <button
             type="button"
-            disabled
-            title="로그아웃 준비 중"
-            className={cn(itemStyle, 'cursor-not-allowed')}
+            disabled={isPending}
+            aria-busy={isPending}
+            onClick={logout}
+            className={cn(
+              itemStyle,
+              'enabled:hover:bg-interaction-selected focus-visible:bg-interaction-selected focus-visible:outline-2 focus-visible:outline-line-focus disabled:cursor-wait',
+            )}
           >
             <IconLogout className="size-10 shrink-0" />
-            로그아웃
+            {isPending ? '로그아웃 중…' : '로그아웃'}
           </button>
+          {error && (
+            <p role="alert" className="px-5 typo-body-medium text-status-negative">
+              {error}
+            </p>
+          )}
         </div>
       </nav>
     </>

@@ -1,4 +1,4 @@
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom';
 
 import { AppLayout } from '@/app/AppLayout';
 import { GuestOnlyRoute } from '@/app/GuestOnlyRoute';
@@ -15,16 +15,25 @@ import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { SignupPage } from '@/pages/SignupPage';
 import { ViewingListPage } from '@/pages/ViewingListPage';
 
+import { useAuthStore } from '@/stores/useAuthStore';
+
+const MyPageRoute = () => {
+  const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
+  return isLoggedIn ? <Outlet /> : <Navigate to="/login" replace />;
+};
+
 const App = () => {
   return (
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
-        <Route path="mypage/created-rooms" element={<CreatedRoomsPage />} />
+        <Route path="mypage" element={<MyPageRoute />}>
+          <Route index element={<MyPage />} />
+          <Route path="viewing-list" element={<ViewingListPage />} />
+          <Route path="created-rooms" element={<CreatedRoomsPage />} />
+        </Route>
         <Route path="rooms/new" element={<CreateRoomPage />} />
         <Route path="/rooms/:roomId" element={<RoomPage />} />
-        <Route path="mypage" element={<MyPage />} />
-        <Route path="mypage/viewing-list" element={<ViewingListPage />} />
         <Route element={<GuestOnlyRoute />}>
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignupPage />} />

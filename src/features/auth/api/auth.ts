@@ -77,3 +77,17 @@ export const resetPassword = (body: {
   newPassword: string;
   newPasswordConfirm: string;
 }) => api.post<ApiResponse<null>>('/api/v1/auth/password/reset', body);
+
+export const logout = async () => {
+  const { status, data } = await api.post<ApiResponse<null>>('/api/v1/auth/logout', undefined, {
+    timeout: 10000,
+  });
+  if (
+    status !== 200 ||
+    data?.status !== 200 ||
+    data.code !== 'LOGOUT_SUCCESS' ||
+    data.data !== null
+  ) {
+    throw new Error('로그아웃 결과를 확인할 수 없습니다.');
+  }
+};
