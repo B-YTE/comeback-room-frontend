@@ -87,3 +87,29 @@ export interface ParticipantDto {
   profileImageUrl: string | null;
   isHost: boolean;
 }
+
+export interface WatchingRoomDto {
+  roomId: number;
+  isPublic: boolean;
+  title: string;
+  videoTitle: string;
+  videoThumbnailUrl: string;
+  videoDurationSeconds: number;
+  host: { memberId: number; nickname: string; profileImageUrl: string | null };
+  status: Exclude<RoomStatus, 'ENDED'>;
+  startAt: string;
+  endAt: string;
+  currentParticipants: number;
+  maxParticipants: number;
+  tags: string[];
+}
+
+export interface WatchingRoomListDto {
+  serverTime: string;
+  totalElements: number;
+  watchingNow: number;
+  rooms: WatchingRoomDto[];
+  page: number;
+  size: number;
+  hasNext: boolean;
+}
