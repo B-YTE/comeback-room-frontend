@@ -1,81 +1,148 @@
-import { useEffect, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 
-import { getRoomDetail, joinRoom, leaveRoom } from '@/features/room/api/roomEntry';
-import type { JoinRoomDto, RoomEventDto, RoomStatus } from '@/features/room/types/roomApi';
+import { roomDetailOptions, joinRoom, leaveRoom } from '@/features/room/api/roomEntry';
+import { roomTime } from '@/features/room/api/roomMapping';
+import { useChatSocket } from '@/features/room/hooks/useChatSocket';
+import type { RoomEventDto, RoomStatus } from '@/features/room/types/roomApi';
+import type { JoinedRoom } from '@/features/room/types/roomEntry';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
+import { LogoutContext } from '@/shared/hooks/useLogout';
 import { createRoomSocket } from '@/shared/socket/createRoomSocket';
+import { useAuthStore } from '@/stores/useAuthStore';
 
 interface RoomSocketState {
   connection: 'connecting' | 'connected' | 'closed';
-  status?: RoomStatus | 'DELETED';
+  status: RoomStatus | 'DELETED';
   participants?: number;
   error?: string;
 }
 
-export const useRoomSocket = (roomId: string, initialEntry: JoinRoomDto) => {
-  const [state, setState] = useState<RoomSocketState>({ connection: 'connecting' });
+export const useRoomSocket = ({ detail, entry }: JoinedRoom) => {
+  const roomId = String(entry.roomId);
+  const sessionId = useAuthStore((state) => state.sessionId);
+  const queries = useQueryClient();
+  const registerBeforeSessionClear = useContext(LogoutContext)?.registerBeforeSessionClear;
+  const [state, setState] = useState<RoomSocketState>({
+    connection: 'connecting',
+    status: entry.status,
+  });
+  const connected = state.connection === 'connected';
+  const { connectChat, disconnectChat, ...chat } = useChatSocket(
+    roomId,
+    connected,
+    connected && (detail.isHost || state.status === 'LIVE'),
+  );
 
   useEffect(() => {
     const room = { id: roomId, source: 'backend' } as const;
-    // Use the ticket from the entry dialog once; refreshes and reconnects call the join API again.
-    let entry: JoinRoomDto | undefined = initialEntry;
-    let disposed = false;
-    // The tab to leave on unmount; set only once connected, so StrictMode's discarded mount leaves nothing.
+    const refresh = () => queries.fetchQuery(roomDetailOptions(room, sessionId));
+    let initial = true;
+    let status: RoomStatus = entry.status;
+    let serverTime = entry.serverTime ?? detail.serverTime;
     let tabId: string | undefined;
     let pendingTabId: string | undefined;
-    const update = (next: Partial<RoomSocketState>) => setState((prev) => ({ ...prev, ...next }));
+    let closed = false;
+    let revision = 0;
+    let timer: number | undefined;
+    const active = () => !closed && useAuthStore.getState().sessionId === sessionId;
+    const update = (next: Partial<RoomSocketState>) => {
+      if (active()) setState((prev) => ({ ...prev, ...next }));
+    };
+    const cancelCheck = () => {
+      revision++;
+      window.clearTimeout(timer);
+    };
+    const close = () => {
+      closed = true;
+      cancelCheck();
+      disconnectChat(client);
+      void client.deactivate();
+    };
     const stop = (next: Partial<RoomSocketState>) => {
       update({ ...next, connection: 'closed' });
       tabId = undefined;
-      void client.deactivate();
+      close();
+    };
+    const fail = (error: unknown) =>
+      stop({
+        error:
+          error instanceof Error && !isAxiosError(error) ? error.message : getErrorMessage(error),
+      });
+
+    // 서버가 시작/종료 이벤트를 보내지 않는 경우에도 상태 판단은 상세 응답에 맡긴다.
+    const scheduleCheck = (now: string) => {
+      cancelCheck();
+      const version = revision;
+      const boundary = status === 'SCHEDULED' ? detail.startAt : detail.endAt;
+      const delay = Date.parse(roomTime(boundary)) - Date.parse(roomTime(now));
+      if (!Number.isFinite(delay)) return;
+      timer = window.setTimeout(
+        async () => {
+          if (!active() || revision !== version) return;
+          try {
+            const latest = await refresh();
+            if (!active() || revision !== version) return;
+            if (latest.status === 'ENDED') return stop({ status: 'ENDED' });
+            if (latest.status === 'LIVE') status = 'LIVE';
+            update({ status });
+            scheduleCheck(latest.serverTime);
+          } catch (error) {
+            if (!active() || revision !== version) return;
+            if (isAxiosError(error) && error.response?.status === 404)
+              return stop({ status: 'DELETED' });
+            fail(error);
+          }
+        },
+        Math.min(2_147_483_647, delay > 0 ? delay + 500 : 15000),
+      );
     };
 
     const client = createRoomSocket(async () => {
       try {
-        if (!entry) {
-          // 재연결 전 누락된 종료 이벤트를 확인하고, 종료된 방에는 새 티켓을 요청하지 않는다.
-          const detail = await getRoomDetail(room);
-          if (disposed) return '';
-          if (detail.status === 'ENDED' || !detail.joinable) {
-            stop({
-              status: detail.status,
-              error: detail.status === 'ENDED' ? undefined : '지금은 입장할 수 없는 시청방입니다.',
-            });
+        if (!active()) return '';
+        if (!initial) {
+          const latest = await refresh();
+          if (!active()) return '';
+          if (latest.status === 'ENDED') {
+            stop({ status: 'ENDED' });
             return '';
           }
-          update({ status: detail.status, participants: detail.currentParticipants ?? undefined });
+          if (!latest.joinable) throw new Error('지금은 입장할 수 없는 시청방입니다.');
+          if (latest.status === 'LIVE') status = 'LIVE';
+          serverTime = latest.serverTime;
         }
-        const next = entry ?? (await joinRoom(room, {}));
-        if (disposed) return '';
-        if (!entry) update({ status: next.status });
-        entry = undefined;
+        const next = initial ? entry : await joinRoom(room, {});
+        if (!active()) return '';
+        initial = false;
+        if (next.status === 'LIVE') status = 'LIVE';
+        serverTime = next.serverTime ?? serverTime;
         pendingTabId = next.tabId;
         return next.ticket;
       } catch (error) {
-        if (disposed) return '';
-        // Deactivating here makes stompjs skip this connect attempt and stop retrying.
-        stop({
-          error:
-            error instanceof Error && !isAxiosError(error) ? error.message : getErrorMessage(error),
-        });
+        if (active()) fail(error);
         return '';
       }
     });
 
     client.onConnect = () => {
+      if (!active()) return;
       tabId = pendingTabId;
-      update({ connection: 'connected', error: undefined });
+      update({ connection: 'connected', status, error: undefined, participants: undefined });
       client.subscribe(`/sub/watching-rooms/${roomId}/events`, (message) => {
+        if (!active()) return;
         const event = JSON.parse(message.body) as RoomEventDto;
+        if (event.roomId !== entry.roomId) return;
         switch (event.type) {
           case 'PARTICIPANT_COUNT_CHANGED':
             update({ participants: event.payload.currentParticipants });
             break;
           case 'ROOM_STARTED':
-            update({ status: 'LIVE' });
+            status = 'LIVE';
+            update({ status });
+            scheduleCheck(event.serverTime ?? detail.startAt);
             break;
-          // The server closes the connection after these two.
           case 'ROOM_ENDED':
             stop({ status: 'ENDED' });
             break;
@@ -84,28 +151,46 @@ export const useRoomSocket = (roomId: string, initialEntry: JoinRoomDto) => {
             break;
         }
       });
+      connectChat(client);
+      scheduleCheck(serverTime);
     };
     client.onStompError = (frame) => {
       let message = frame.headers.message;
       try {
         message = (JSON.parse(frame.body) as { message?: string }).message ?? message;
       } catch {
-        // Keep the header text when the body is not JSON.
+        // 본문이 JSON이 아니면 헤더 메시지를 유지한다.
       }
       update({ error: message });
     };
     client.onWebSocketClose = () => {
+      cancelCheck();
+      disconnectChat(client);
       if (client.active) update({ connection: 'connecting' });
     };
 
+    const leave = async () => {
+      if (closed) return;
+      close();
+      if (tabId && useAuthStore.getState().sessionId === sessionId)
+        await leaveRoom(room, tabId).catch(() => undefined);
+    };
+    const unregister = registerBeforeSessionClear?.(leave);
     client.activate();
     return () => {
-      disposed = true;
-      void client.deactivate();
-      // Leaving is best-effort: the page is gone, so there is nowhere to show an error.
-      if (tabId) leaveRoom(room, tabId).catch(() => undefined);
+      unregister?.();
+      void leave();
     };
-  }, [roomId, initialEntry]);
+  }, [
+    roomId,
+    detail,
+    entry,
+    connectChat,
+    disconnectChat,
+    queries,
+    sessionId,
+    registerBeforeSessionClear,
+  ]);
 
-  return state;
+  return { ...state, ...chat };
 };

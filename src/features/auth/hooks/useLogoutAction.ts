@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useNavigate } from 'react-router-dom';
@@ -14,12 +14,21 @@ const USER_QUERIES = [
   'viewing-list',
   'created-rooms',
   'room-participants',
+  'room-detail',
+  'polls',
 ];
 
 // AppLayout에서 한 번만 생성해 두 버튼이 진행 상태와 클릭 잠금을 공유한다.
 export const useLogoutAction = () => {
   const client = useQueryClient();
   const navigate = useNavigate();
+  const beforeSessionClear = useRef<(() => Promise<void>) | null>(null);
+  const registerBeforeSessionClear = useCallback((callback: () => Promise<void>) => {
+    beforeSessionClear.current = callback;
+    return () => {
+      if (beforeSessionClear.current === callback) beforeSessionClear.current = null;
+    };
+  }, []);
   const busy = useRef(false);
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<{ source: LogoutSource; message: string } | null>(null);
@@ -33,19 +42,25 @@ export const useLogoutAction = () => {
 
     let unauthorized = false;
     try {
-      await requestLogout();
-    } catch (err) {
-      const status = isAxiosError(err) ? err.response?.status : undefined;
-      if (status !== 401) {
-        const message =
-          status === 404
-            ? '로그아웃 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해주세요.'
-            : getErrorMessage(err);
-        setError({ source, message });
-        return;
+      try {
+        await requestLogout();
+      } catch (err) {
+        const status = isAxiosError(err) ? err.response?.status : undefined;
+        if (status !== 401) {
+          const message =
+            status === 404
+              ? '로그아웃 서비스를 사용할 수 없습니다. 잠시 후 다시 시도해주세요.'
+              : getErrorMessage(err);
+          setError({ source, message });
+          return;
+        }
+        // 401이면 로컬 인증만 정리한다. 서버 세션 종료는 확인되지 않았다.
+        unauthorized = true;
       }
-      // 401이면 로컬 인증만 정리한다. 서버 세션 종료는 확인되지 않았다.
-      unauthorized = true;
+      // 로그아웃 실패 시에는 진행 중인 시청방을 유지한다.
+      if (useAuthStore.getState().accessToken === accessToken) {
+        await beforeSessionClear.current?.();
+      }
     } finally {
       busy.current = false;
       setIsPending(false);
@@ -62,5 +77,5 @@ export const useLogoutAction = () => {
     navigate('/login', { replace: true });
   };
 
-  return { logout, isPending, error };
+  return { registerBeforeSessionClear, logout, isPending, error };
 };

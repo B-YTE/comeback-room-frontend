@@ -1,8 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { useEffect, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { useNavigate } from 'react-router-dom';
 import {
-  getRoomDetail,
+  roomDetailOptions,
   getSubscription,
   joinRoom,
   subscribeRoom,
@@ -18,6 +20,8 @@ import type { ApiErrorResponse } from '@/types/api';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 
 export const useRoomEntry = () => {
+  const client = useQueryClient();
+  const sessionId = useAuthStore((state) => state.sessionId);
   const [session, setSession] = useState<RoomSession | null>(null);
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<RoomEntryDialogState | null>(null);
@@ -42,7 +46,8 @@ export const useRoomEntry = () => {
     setIsPending(true);
     setError('');
     const version = generation.current;
-    const current = () => generation.current === version;
+    const current = () =>
+      generation.current === version && useAuthStore.getState().sessionId === sessionId;
     try {
       await action(current);
     } catch (error) {
@@ -90,7 +95,7 @@ export const useRoomEntry = () => {
   const checkRoom = (room: RoomEntryTarget) =>
     run(async (current) => {
       setSession(null);
-      const detail = await getRoomDetail(room);
+      const detail = await client.fetchQuery(roomDetailOptions(room, sessionId));
       if (!current()) return;
       if (detail.status === 'ENDED') {
         if (room.source === 'backend') setSession({ kind: 'replay' });
