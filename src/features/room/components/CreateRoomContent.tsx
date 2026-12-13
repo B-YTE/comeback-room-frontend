@@ -21,6 +21,20 @@ type RoomVisibility = 'public' | 'private';
 // 지금 기준 다음 정각 (14:35 → 15:00, 23:20 → 00:00)
 const getNextHour = () => `${String((new Date().getHours() + 1) % 24).padStart(2, '0')}:00`;
 
+// watch?v=, youtu.be/, shorts/, embed/, live/ 주소에서 영상 ID(11자)를 꺼낸다
+const getYoutubeVideoId = (url: string) => {
+  try {
+    const { hostname, pathname, searchParams } = new URL(url.trim());
+    if (!/(^|\.)(youtube\.com|youtu\.be)$/.test(hostname)) return null;
+    const id = hostname.endsWith('youtu.be')
+      ? pathname.slice(1)
+      : (searchParams.get('v') ?? pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1]);
+    return id && /^[\w-]{11}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+};
+
 export const CreateRoomContent = () => {
   const [title, setTitle] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
@@ -41,6 +55,7 @@ export const CreateRoomContent = () => {
   });
 
   const isPrivate = visibility === 'private';
+  const videoId = getYoutubeVideoId(youtubeUrl);
 
   const addTag = (event: React.KeyboardEvent<HTMLInputElement>) => {
     // 한글 조합 중 Enter는 keydown이 두 번 와서 마지막 글자가 태그로 한 번 더 추가된다
@@ -290,7 +305,7 @@ export const CreateRoomContent = () => {
               </p>
 
               <img
-                src={previewImage}
+                src={videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : previewImage}
                 alt="시청방 썸네일"
                 className="aspect-video w-full rounded-md object-cover"
               />
