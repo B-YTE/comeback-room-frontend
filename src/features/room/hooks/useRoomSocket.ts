@@ -1,6 +1,8 @@
 import { useContext, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
+import { z } from 'zod';
+import { createRoomReactions } from '@/features/room/api/roomReactions';
 
 import { roomDetailOptions, joinRoom, leaveRoom } from '@/features/room/api/roomEntry';
 import { roomTime } from '@/features/room/api/roomMapping';
@@ -11,6 +13,12 @@ import { getErrorMessage } from '@/shared/api/getErrorMessage';
 import { LogoutContext } from '@/shared/hooks/useLogout';
 import { createRoomSocket } from '@/shared/socket/createRoomSocket';
 import { useAuthStore } from '@/stores/useAuthStore';
+
+const socketError = z.object({
+  destination: z.string(),
+  code: z.string().default(''),
+  message: z.string(),
+});
 
 interface RoomSocketState {
   connection: 'connecting' | 'connected' | 'closed';
@@ -29,7 +37,8 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom) => {
     status: entry.status,
   });
   const connected = state.connection === 'connected';
-  const { connectChat, disconnectChat, ...chat } = useChatSocket(
+  const [reactions] = useState(() => createRoomReactions(entry.roomId));
+  const { connectChat, disconnectChat, reportChatError, ...chat } = useChatSocket(
     roomId,
     connected,
     connected && (detail.isHost || state.status === 'LIVE'),
@@ -57,6 +66,7 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom) => {
     const close = () => {
       closed = true;
       cancelCheck();
+      reactions.disconnect();
       disconnectChat(client);
       void client.deactivate();
     };
@@ -152,6 +162,21 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom) => {
         }
       });
       connectChat(client);
+      reactions.connect(client, () => active() && status === 'LIVE');
+      client.subscribe('/user/sub/errors', ({ body }) => {
+        if (!active()) return;
+        let raw: unknown;
+        try {
+          raw = JSON.parse(body);
+        } catch {
+          return;
+        }
+        const result = socketError.safeParse(raw);
+        if (!result.success) return;
+        const { destination, code, message } = result.data;
+        if (destination === reactions.destination) reactions.reportError(code, message);
+        else if (destination === `/pub/watching-rooms/${roomId}/chats`) reportChatError(message);
+      });
       scheduleCheck(serverTime);
     };
     client.onStompError = (frame) => {
@@ -165,6 +190,7 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom) => {
     };
     client.onWebSocketClose = () => {
       cancelCheck();
+      reactions.disconnect();
       disconnectChat(client);
       if (client.active) update({ connection: 'connecting' });
     };
@@ -187,10 +213,12 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom) => {
     entry,
     connectChat,
     disconnectChat,
+    reactions,
+    reportChatError,
     queries,
     sessionId,
     registerBeforeSessionClear,
   ]);
 
-  return { ...state, ...chat };
+  return { ...state, ...chat, reactions };
 };
