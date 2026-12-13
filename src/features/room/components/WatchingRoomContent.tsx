@@ -41,9 +41,11 @@ const Countdown = ({ expires }: { expires: number }) => {
 export const WatchingRoomContent = ({
   session,
   onRetry,
+  onCodeRequired,
 }: {
   session: JoinedRoom;
   onRetry: () => void;
+  onCodeRequired: () => void;
 }) => {
   const { detail, entry } = session;
   const roomId = String(entry.roomId);
@@ -64,7 +66,7 @@ export const WatchingRoomContent = ({
     hasMore,
     loadMore,
     recoverable,
-  } = useRoomSocket(session);
+  } = useRoomSocket(session, onCodeRequired);
 
   const members = useRoomParticipants(roomId, connection === 'connected', participants);
 

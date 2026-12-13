@@ -60,6 +60,11 @@ export const useRoomEntry = () => {
       setIsPending(false);
     }
   };
+  const requestCode = (room: RoomEntryTarget, detail: RoomDetailDto) => {
+    setSession(null);
+    setDialog({ kind: 'code', room, detail });
+    setError('');
+  };
   const enter = async (
     room: RoomEntryTarget,
     detail: RoomDetailDto,
@@ -72,7 +77,7 @@ export const useRoomEntry = () => {
     } catch (error) {
       const code = isAxiosError<ApiErrorResponse>(error) ? error.response?.data?.code : undefined;
       if (current() && code === 'PRIVATE_CODE_REQUIRED') {
-        setDialog({ kind: 'code', room, detail });
+        requestCode(room, detail);
         return;
       }
       if (current() && code === 'WATCHING_ROOM_FULL') {
@@ -89,7 +94,7 @@ export const useRoomEntry = () => {
   const handleOpen = (room: RoomEntryTarget) => {
     if (room.source === 'mock') return checkRoom(room);
     navigate(`/rooms/${room.id}`, {
-      state: { fromList: true, hasWatchingHistory: room.hasWatchingHistory },
+      state: { fromList: true },
     });
   };
   const checkRoom = (room: RoomEntryTarget) =>
@@ -121,12 +126,22 @@ export const useRoomEntry = () => {
         }
         return;
       }
+      // 비공개방은 이미 접속 중인 회원이 정원에 포함될 수 있다. 코드와 정원은 참가 응답으로 확인한다.
+      if (room.source === 'backend' && !detail.isPublic) {
+        await enter(room, detail, {}, current);
+        return;
+      }
       if ((detail.currentParticipants ?? 0) >= detail.maxParticipants) {
         setDialog({ kind: 'full' });
         return;
       }
-      if (!detail.isPublic && !detail.isHost && !room.hasWatchingHistory) {
-        setDialog({ kind: 'code', room, detail });
+      if (
+        room.source === 'mock' &&
+        !detail.isPublic &&
+        !detail.isHost &&
+        !room.hasWatchingHistory
+      ) {
+        requestCode(room, detail);
         return;
       }
       if (room.source === 'backend') await enter(room, detail, {}, current);
@@ -167,6 +182,7 @@ export const useRoomEntry = () => {
     isPending,
     handleOpen,
     checkRoom,
+    requestCode,
     handleClose,
     handleSubscribe,
     handleEnter,

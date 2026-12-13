@@ -1,4 +1,4 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { z } from 'zod';
@@ -27,7 +27,8 @@ interface RoomSocketState {
   error?: string;
 }
 
-export const useRoomSocket = ({ detail, entry }: JoinedRoom) => {
+export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () => void) => {
+  const requestCode = useEffectEvent(onCodeRequired);
   const roomId = String(entry.roomId);
   const sessionId = useAuthStore((state) => state.sessionId);
   const queries = useQueryClient();
@@ -131,7 +132,14 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom) => {
         pendingTabId = next.tabId;
         return next.ticket;
       } catch (error) {
-        if (active()) fail(error);
+        if (!active()) return '';
+        if (
+          isAxiosError<{ code?: string }>(error) &&
+          error.response?.data?.code === 'PRIVATE_CODE_REQUIRED'
+        ) {
+          close();
+          requestCode();
+        } else fail(error);
         return '';
       }
     });
