@@ -31,19 +31,9 @@ const getProgress = (room: WatchingRoomDto, serverTime: string) => {
   return Math.min(Math.max(elapsed / room.videoDurationSeconds, 0), 1);
 };
 
-const WatchingRoomCard = ({
-  room,
-  serverTime,
-  isFirst,
-}: {
-  room: WatchingRoomDto;
-  serverTime: string;
-  isFirst: boolean;
-}) => (
+const WatchingRoomCard = ({ room, serverTime }: { room: WatchingRoomDto; serverTime: string }) => (
   <Link
-    to={
-      import.meta.env.DEV && isFirst ? '/rooms/1?preview=true&ui=waiting' : `/rooms/${room.roomId}`
-    }
+    to={`/rooms/${room.roomId}`}
     className="block min-w-0 cursor-pointer overflow-hidden rounded-medium border border-line-subtle bg-background-surface"
   >
     <div className="aspect-[585/300] overflow-hidden bg-background-subtle">
@@ -148,13 +138,8 @@ export const WatchingRoomListSection = ({ keyword }: WatchingRoomListSectionProp
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {data &&
-          rooms.map((room, index) => (
-            <WatchingRoomCard
-              key={room.roomId}
-              room={room}
-              serverTime={data.serverTime}
-              isFirst={index === 0}
-            />
+          rooms.map((room) => (
+            <WatchingRoomCard key={room.roomId} room={room} serverTime={data.serverTime} />
           ))}
       </div>
 
