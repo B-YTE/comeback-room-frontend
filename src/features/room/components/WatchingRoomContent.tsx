@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 
@@ -40,7 +40,17 @@ export const WatchingRoomContent = () => {
 
   const entry = (useLocation().state as RoomPageState | null)?.entry;
 
-  const { connection, status, participants, error } = useRoomSocket(roomId, entry);
+  const {
+    connection,
+    status,
+    participants,
+    error,
+    messages,
+    isChatLoading,
+    chatError,
+    chatHistoryError,
+    sendChat,
+  } = useRoomSocket(roomId, entry);
 
   const members = useRoomParticipants(roomId, connection === 'connected', participants);
 
@@ -51,6 +61,17 @@ export const WatchingRoomContent = () => {
   const [isVoteDialogOpen, setIsVoteDialogOpen] = useState(false);
   const [pollIndex, setPollIndex] = useState(0);
   const [now, setNow] = useState(() => Date.now());
+
+  const [chatInput, setChatInput] = useState('');
+  const chatListRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const container = chatListRef.current;
+
+    if (container) {
+      container.scrollTop = container.scrollHeight;
+    }
+  }, [messages]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -457,35 +478,115 @@ export const WatchingRoomContent = () => {
           </div>
 
           {/* 채팅 메시지 목록 */}
-          <div className="flex min-h-0 flex-1 flex-col gap-[40px] overflow-y-auto p-5">
+          <div
+            ref={chatListRef}
+            className="flex min-h-0 flex-1 flex-col gap-[40px] overflow-y-auto p-5"
+            style={{ maxHeight: '650px' }}
+          >
             {members.error && (
               <p role="alert" className="text-status-negative">
                 {getErrorMessage(members.error)}
               </p>
             )}
 
-            <p className="text-sm text-[#92929E]">채팅 API 연동 예정</p>
+            {isChatLoading && <p className="text-sm text-[#92929E]">채팅을 불러오는 중...</p>}
+
+            {chatHistoryError && (
+              <p role="alert" className="text-status-negative">
+                {chatHistoryError}
+              </p>
+            )}
+
+            {!isChatLoading && !chatHistoryError && messages.length === 0 && (
+              <p className="text-sm text-[#92929E]">첫 번째 채팅을 남겨보세요!</p>
+            )}
+
+            {messages.map((message) => {
+              const minutes = Math.floor(message.videoPositionSecond / 60);
+              const seconds = message.videoPositionSecond % 60;
+
+              const chatTime =
+                String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+
+              return (
+                <div key={message.chatId} className="flex items-start gap-3">
+                  {/* 프로필 이미지 */}
+                  {message.sender.profileImageUrl ? (
+                    <img
+                      src={message.sender.profileImageUrl}
+                      alt=""
+                      className="h-9 w-9 shrink-0 rounded-full object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#32323B] text-sm text-white">
+                      {(message.sender.nickname ?? '?').slice(0, 1)}
+                    </div>
+                  )}
+
+                  <div className="min-w-0 flex-1">
+                    {/* 닉네임 및 채팅 시간 */}
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-semibold text-white">
+                        {message.sender.nickname ?? '알 수 없는 사용자'}
+                      </span>
+
+                      {message.sender.isHost && (
+                        <span className="rounded-[4px] bg-[#7B0929] px-2 py-1 text-xs text-[#FF376F]">
+                          방장
+                        </span>
+                      )}
+
+                      <span className="text-xs text-[#92929E]">{chatTime}</span>
+                    </div>
+
+                    {/* 실제 채팅 내용 */}
+                    <p className="text-sm break-words whitespace-pre-wrap text-[#E4E4EA]">
+                      {message.content}
+                    </p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           {/* 6. 채팅 입력창 */}
           <div className="p-4">
+            {chatError && (
+              <p role="alert" className="mb-2 text-sm text-status-negative">
+                {chatError}
+              </p>
+            )}
+
             <form
               onSubmit={(event) => {
                 event.preventDefault();
+
+                if (!canInteract || !chatInput.trim()) return;
+
+                const sent = sendChat(chatInput);
+
+                if (sent) {
+                  setChatInput('');
+                }
               }}
               className="flex min-h-[48px] items-center gap-2 rounded-[8px] border border-[#595B64] bg-[#22222A] px-4 py-3 focus-within:border-[#FF376F]"
             >
               <input
-                disabled
+                type="text"
+                value={chatInput}
+                onChange={(event) => setChatInput(event.target.value)}
+                maxLength={200}
+                disabled={!canInteract}
                 placeholder="메시지를 입력해보세요"
+                aria-label="채팅 메시지"
                 className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-[#B9BAC1]"
               />
 
               <button
                 type="submit"
-                disabled
+                disabled={!canInteract || !chatInput.trim()}
                 aria-label="메시지 전송"
-                className="shrink-0 text-[#FF376F]"
+                className="shrink-0 text-[#FF376F] disabled:opacity-40"
               >
                 <svg
                   width="20"

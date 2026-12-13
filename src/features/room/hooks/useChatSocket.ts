@@ -1,0 +1,124 @@
+import { useCallback, useRef, useState } from 'react';
+
+import { useRoomChats } from '@/features/room/hooks/useRoomChats';
+
+import type {
+  ChatMessageEvent,
+  ChatSocketError,
+  SendChatRequest,
+} from '@/features/room/types/chat';
+
+import { getErrorMessage } from '@/shared/api/getErrorMessage';
+import type { createRoomSocket } from '@/shared/socket/createRoomSocket';
+
+type RoomSocketClient = ReturnType<typeof createRoomSocket>;
+
+export const useChatSocket = (roomId: string, enabled: boolean) => {
+  const clientRef = useRef<RoomSocketClient | null>(null);
+
+  const [chatError, setChatError] = useState<string | null>(null);
+
+  const {
+    messages,
+    isLoading: isChatLoading,
+    error: chatHistoryError,
+    addMessage,
+  } = useRoomChats(Number(roomId), enabled);
+
+  // 기존 시청방 WebSocket에 채팅 구독 추가
+  const connectChat = useCallback(
+    (client: RoomSocketClient) => {
+      clientRef.current = client;
+      setChatError(null);
+
+      // 실시간 채팅 수신
+      client.subscribe(`/sub/watching-rooms/${roomId}/chats`, (message) => {
+        if (clientRef.current !== client) return;
+
+        try {
+          const event = JSON.parse(message.body) as ChatMessageEvent;
+
+          if (event.type === 'CHAT_MESSAGE' && event.roomId === Number(roomId)) {
+            addMessage(event.payload);
+          }
+        } catch {
+          setChatError('채팅 메시지를 읽을 수 없습니다.');
+        }
+      });
+
+      // 개인 채팅 오류 수신
+      client.subscribe('/user/sub/errors', (message) => {
+        if (clientRef.current !== client) return;
+
+        try {
+          const event = JSON.parse(message.body) as ChatSocketError;
+
+          if (event.destination === `/pub/watching-rooms/${roomId}/chats`) {
+            setChatError(event.message);
+          }
+        } catch {
+          setChatError('채팅 오류를 읽을 수 없습니다.');
+        }
+      });
+    },
+    [roomId, addMessage],
+  );
+
+  // 채팅 연결 참조 정리
+  const disconnectChat = useCallback((client: RoomSocketClient) => {
+    if (clientRef.current === client) {
+      clientRef.current = null;
+    }
+  }, []);
+
+  // 채팅 보내기
+  const sendChat = useCallback(
+    (content: string): boolean => {
+      const trimmedContent = content.trim();
+
+      setChatError(null);
+
+      if (trimmedContent.length < 1 || trimmedContent.length > 200) {
+        setChatError('채팅은 1자 이상 200자 이하로 입력해주세요.');
+        return false;
+      }
+
+      const client = clientRef.current;
+
+      if (!enabled || !client?.connected) {
+        setChatError('시청방에 연결되어 있지 않습니다.');
+        return false;
+      }
+
+      const request: SendChatRequest = {
+        content: trimmedContent,
+      };
+
+      try {
+        client.publish({
+          destination: `/pub/watching-rooms/${roomId}/chats`,
+          headers: {
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify(request),
+        });
+
+        return true;
+      } catch (error) {
+        setChatError(getErrorMessage(error));
+        return false;
+      }
+    },
+    [roomId, enabled],
+  );
+
+  return {
+    messages,
+    isChatLoading,
+    chatError,
+    chatHistoryError,
+    connectChat,
+    disconnectChat,
+    sendChat,
+  };
+};
