@@ -39,7 +39,8 @@ export const mapCreatedRoom = (room: CreatedRoomDto, source: RoomEntryTarget['so
 
 export class HistoryStatusError extends Error {}
 
-const historyStatus = (status: HistoryRoomDto['status']): 'live' | 'ended' => {
+const historyStatus = (status: HistoryRoomDto['status']): 'live' | 'ended' | 'scheduled' => {
+  if (status === 'SCHEDULED') return 'scheduled';
   if (status === 'LIVE') return 'live';
   if (status === 'ENDED') return 'ended';
   throw new HistoryStatusError(

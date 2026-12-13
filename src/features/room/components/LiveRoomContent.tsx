@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
-import thumbnail from '@/assets/home/popular-1.png';
+import type { RoomDetailDto } from '@/features/room/types/roomApi';
 import arrowIcon from '@/assets/mypage/arrow.svg';
 
 import heart from '@/assets/room/heart.png';
@@ -12,8 +12,6 @@ import clap from '@/assets/room/clap.png';
 
 const REACTIONS = [heart, laugh, surprise, fire, clap];
 const REACTION_LABELS = ['하트', '웃음', '놀람', '불꽃', '박수'];
-
-const TAGS = ['에스파', '윈터', '카리나'];
 
 const VOTE_OPTIONS = [
   { label: 'A. 유진', percent: 44 },
@@ -30,14 +28,17 @@ const INITIAL_MESSAGES = [
   { nickname: '수달', text: 'ㅠㅠㅠ' },
 ];
 
-export const LiveRoomContent = () => {
+interface LiveRoomContentProps {
+  room: RoomDetailDto;
+  status: 'SCHEDULED' | 'LIVE';
+  participants: number;
+}
+
+export const LiveRoomContent = ({ room, status, participants }: LiveRoomContentProps) => {
   const navigate = useNavigate();
+  const isWaiting = status === 'SCHEDULED';
   const [searchParams] = useSearchParams();
-
-  const mode = searchParams.get('ui') ?? 'before';
-
-  const isWaiting = mode === 'waiting';
-  const isVoteEnded = mode === 'after';
+  const isVoteEnded = import.meta.env.DEV && searchParams.get('ui') === 'after';
 
   const [selectedVote, setSelectedVote] = useState<number | null>(null);
   const [selectedReaction, setSelectedReaction] = useState<string | null>(null);
@@ -74,12 +75,12 @@ export const LiveRoomContent = () => {
 
           <div>
             <div className="flex flex-wrap items-center gap-5">
-              <h1 className="text-[32px] font-bold text-white">IVE 'ATTITUDE' 같이 보는 방</h1>
+              <h1 className="text-[32px] font-bold text-white">{room.title}</h1>
 
               {/* 시청방 태그 */}
               {!isWaiting && (
                 <div className="flex flex-wrap items-center gap-3">
-                  {TAGS.map((tag) => (
+                  {room.tags.map((tag) => (
                     <span
                       key={tag}
                       className="rounded-full bg-[#22222A] px-6 py-2 text-sm text-[#B9BAC1]"
@@ -91,7 +92,9 @@ export const LiveRoomContent = () => {
               )}
             </div>
 
-            <p className="mt-2 text-sm text-[#92929E]">방장 @nickname · 128명 참여</p>
+            <p className="mt-2 text-sm text-[#92929E]">
+              방장 @{room.host.nickname} · {participants}/{room.maxParticipants}명 참여
+            </p>
           </div>
         </div>
 
@@ -125,7 +128,11 @@ export const LiveRoomContent = () => {
         <div className="min-w-0">
           {/* 유튜브 영상 영역 */}
           <div className="relative aspect-video overflow-hidden rounded-[20px] bg-black">
-            <img src={thumbnail} alt="IVE ATTITUDE" className="h-full w-full object-cover" />
+            <img
+              src={room.videoThumbnailUrl}
+              alt={room.videoTitle}
+              className="h-full w-full object-cover"
+            />
 
             {/* 유튜브 재생 버튼 */}
             <div
