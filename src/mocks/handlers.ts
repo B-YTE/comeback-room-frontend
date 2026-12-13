@@ -248,19 +248,5 @@ export const handlers = [
       '시청방에 입장했습니다.',
     );
   }),
-  // 인증: 개발 서버에 아직 없는 API만 목업 (2026-12-07 기준 비밀번호 재설정 두 개만 남음)
-  // shortcut: 백엔드가 배포한 API는 여기서 지워 실제 서버로 보낼 것
-  http.post('*/api/v1/auth/password/reset-request', async () => {
-    await delay(250);
-    return success(
-      null,
-      'PASSWORD_RESET_REQUESTED',
-      '비밀번호 재설정을 위한 인증코드가 발송되었습니다.',
-    );
-  }),
-  http.post('*/api/v1/auth/password/reset', async () => {
-    await delay(250);
-    return success(null, 'PASSWORD_RESET_SUCCESS', '비밀번호가 재설정되었습니다.');
-  }),
   http.get('/api/health', () => HttpResponse.json({ success: true, message: 'MSW is working' })),
 ];
