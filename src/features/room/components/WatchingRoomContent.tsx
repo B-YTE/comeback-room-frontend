@@ -2,11 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/shared/ui/Button';
 import arrowIcon from '@/assets/mypage/arrow.svg';
-import heart from '@/assets/room/heart.png';
-import laugh from '@/assets/room/Laugh.png';
-import surprise from '@/assets/room/surprise.png';
-import fire from '@/assets/room/fire.png';
-import clap from '@/assets/room/clap.png';
+import { RoomReactions } from '@/features/room/components/RoomReactions';
 
 import { ParticipantListPopover } from '@/features/room/components/ParticipantListPopover';
 import { RoomEndedDialog } from '@/features/room/components/RoomEndedDialog';
@@ -28,9 +24,6 @@ import {
 
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 
-const REACTIONS = [heart, laugh, surprise, fire, clap];
-const REACTION_LABELS = ['하트', '웃음', '놀람', '불꽃', '박수'];
-
 const Countdown = ({ expires }: { expires: number }) => {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
@@ -48,9 +41,11 @@ const Countdown = ({ expires }: { expires: number }) => {
 export const WatchingRoomContent = ({
   session,
   onRetry,
+  onCodeRequired,
 }: {
   session: JoinedRoom;
   onRetry: () => void;
+  onCodeRequired: () => void;
 }) => {
   const { detail, entry } = session;
   const roomId = String(entry.roomId);
@@ -58,6 +53,7 @@ export const WatchingRoomContent = ({
   const navigate = useNavigate();
 
   const {
+    reactions,
     connection,
     status,
     participants,
@@ -70,7 +66,7 @@ export const WatchingRoomContent = ({
     hasMore,
     loadMore,
     recoverable,
-  } = useRoomSocket(session);
+  } = useRoomSocket(session, onCodeRequired);
 
   const members = useRoomParticipants(roomId, connection === 'connected', participants);
 
@@ -275,20 +271,10 @@ export const WatchingRoomContent = ({
             </div>
           </div>
 
-          {/* 3. 리액션 버튼 */}
-          <div className="mt-3 flex items-center gap-3">
-            {REACTIONS.map((reaction, index) => (
-              <button
-                key={reaction}
-                type="button"
-                aria-label={REACTION_LABELS[index]}
-                disabled
-                className="flex h-12 w-14 items-center justify-center rounded-[12px] transition-colors bg-[#17171C]"
-              >
-                <img src={reaction} alt="" className="size-7 object-contain" />
-              </button>
-            ))}
-          </div>
+          <RoomReactions
+            reactions={reactions}
+            enabled={connection === 'connected' && status === 'LIVE'}
+          />
 
           {/* 4. 투표 영역 */}
           <section className="mt-4 rounded-[16px] bg-[#17171C] p-5">

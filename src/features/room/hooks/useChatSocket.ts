@@ -2,11 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 
 import { useRoomChats } from '@/features/room/hooks/useRoomChats';
 
-import type {
-  ChatMessageEvent,
-  ChatSocketError,
-  SendChatRequest,
-} from '@/features/room/types/chat';
+import type { ChatMessageEvent, SendChatRequest } from '@/features/room/types/chat';
 
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 import type { createRoomSocket } from '@/shared/socket/createRoomSocket';
@@ -49,25 +45,14 @@ export const useChatSocket = (roomId: string, enabled: boolean, historyEnabled: 
           setChatError('채팅 메시지를 읽을 수 없습니다.');
         }
       });
-
-      // 개인 채팅 오류 수신
-      client.subscribe('/user/sub/errors', (message) => {
-        if (clientRef.current !== client) return;
-
-        try {
-          const event = JSON.parse(message.body) as ChatSocketError;
-
-          if (event.destination === `/pub/watching-rooms/${roomId}/chats`) {
-            setChatError(event.message);
-            setRecoverable(lastSent.current);
-          }
-        } catch {
-          setChatError('채팅 오류를 읽을 수 없습니다.');
-        }
-      });
     },
     [roomId, addMessage],
   );
+
+  const reportChatError = useCallback((message: string) => {
+    setChatError(message);
+    setRecoverable(lastSent.current);
+  }, []);
 
   // 채팅 연결 참조 정리
   const disconnectChat = useCallback((client: RoomSocketClient) => {
@@ -124,6 +109,7 @@ export const useChatSocket = (roomId: string, enabled: boolean, historyEnabled: 
     isChatLoading,
     chatError,
     chatHistoryError,
+    reportChatError,
     connectChat,
     disconnectChat,
     sendChat,
