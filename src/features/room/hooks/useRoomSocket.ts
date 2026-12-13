@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isAxiosError } from 'axios';
 
 import { getRoomDetail, joinRoom, leaveRoom } from '@/features/room/api/roomEntry';
 import type { JoinRoomDto, RoomEventDto, RoomStatus } from '@/features/room/types/roomApi';
@@ -12,13 +13,14 @@ interface RoomSocketState {
   error?: string;
 }
 
-export const useRoomSocket = (roomId: string, initialEntry?: JoinRoomDto) => {
+export const useRoomSocket = (roomId: string, initialEntry: JoinRoomDto) => {
   const [state, setState] = useState<RoomSocketState>({ connection: 'connecting' });
 
   useEffect(() => {
     const room = { id: roomId, source: 'backend' } as const;
     // Use the ticket from the entry dialog once; refreshes and reconnects call the join API again.
-    let entry = initialEntry?.roomId === Number(roomId) ? initialEntry : undefined;
+    let entry: JoinRoomDto | undefined = initialEntry;
+    let disposed = false;
     // The tab to leave on unmount; set only once connected, so StrictMode's discarded mount leaves nothing.
     let tabId: string | undefined;
     let pendingTabId: string | undefined;
@@ -31,13 +33,32 @@ export const useRoomSocket = (roomId: string, initialEntry?: JoinRoomDto) => {
 
     const client = createRoomSocket(async () => {
       try {
+        if (!entry) {
+          // 재연결 전 누락된 종료 이벤트를 확인하고, 종료된 방에는 새 티켓을 요청하지 않는다.
+          const detail = await getRoomDetail(room);
+          if (disposed) return '';
+          if (detail.status === 'ENDED' || !detail.joinable) {
+            stop({
+              status: detail.status,
+              error: detail.status === 'ENDED' ? undefined : '지금은 입장할 수 없는 시청방입니다.',
+            });
+            return '';
+          }
+          update({ status: detail.status, participants: detail.currentParticipants ?? undefined });
+        }
         const next = entry ?? (await joinRoom(room, {}));
+        if (disposed) return '';
+        if (!entry) update({ status: next.status });
         entry = undefined;
         pendingTabId = next.tabId;
         return next.ticket;
       } catch (error) {
+        if (disposed) return '';
         // Deactivating here makes stompjs skip this connect attempt and stop retrying.
-        stop({ error: getErrorMessage(error) });
+        stop({
+          error:
+            error instanceof Error && !isAxiosError(error) ? error.message : getErrorMessage(error),
+        });
         return '';
       }
     });
@@ -63,12 +84,6 @@ export const useRoomSocket = (roomId: string, initialEntry?: JoinRoomDto) => {
             break;
         }
       });
-      // Events missed while disconnected are not resent, so read the current state.
-      getRoomDetail(room)
-        .then((detail) =>
-          update({ status: detail.status, participants: detail.currentParticipants ?? undefined }),
-        )
-        .catch((error: unknown) => update({ error: getErrorMessage(error) }));
     };
     client.onStompError = (frame) => {
       let message = frame.headers.message;
@@ -85,6 +100,7 @@ export const useRoomSocket = (roomId: string, initialEntry?: JoinRoomDto) => {
 
     client.activate();
     return () => {
+      disposed = true;
       void client.deactivate();
       // Leaving is best-effort: the page is gone, so there is nowhere to show an error.
       if (tabId) leaveRoom(room, tabId).catch(() => undefined);

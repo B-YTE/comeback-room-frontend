@@ -27,13 +27,31 @@ const requestRoom = async <T>(
   return response.data.data;
 };
 
-export const getRoomDetail = (room: RoomEntryTarget) => requestRoom<RoomDetailDto>(room);
+export const getRoomDetail = async (room: RoomEntryTarget) => {
+  const detail = await requestRoom<RoomDetailDto>(room);
+  if (
+    String(detail.roomId) !== room.id ||
+    !['SCHEDULED', 'LIVE', 'ENDED'].includes(detail.status)
+  ) {
+    throw new Error('삭제되었거나 확인할 수 없는 시청방입니다.');
+  }
+  return detail;
+};
 export const getSubscription = (room: RoomEntryTarget) =>
   requestRoom<SubscriptionDto>(room, '/notification-subscription');
 export const subscribeRoom = (room: RoomEntryTarget) =>
   requestRoom<SubscriptionDto>(room, '/notification-subscription', 'POST');
-export const joinRoom = (room: RoomEntryTarget, data: JoinRoomRequest) =>
-  requestRoom<JoinRoomDto>(room, '/participants', 'POST', data);
+export const joinRoom = async (room: RoomEntryTarget, data: JoinRoomRequest) => {
+  const result = await requestRoom<JoinRoomDto>(room, '/participants', 'POST', data);
+  if (
+    String(result.roomId) !== room.id ||
+    !result.ticket ||
+    !result.tabId ||
+    !['LIVE', 'SCHEDULED'].includes(result.status)
+  )
+    throw new Error('시청방 참가 정보를 확인할 수 없습니다.');
+  return result;
+};
 export const getParticipants = async (room: RoomEntryTarget) =>
   (await requestRoom<{ participants: ParticipantDto[] }>(room, '/participants')).participants;
 export const leaveRoom = (room: RoomEntryTarget, tabId: string) =>

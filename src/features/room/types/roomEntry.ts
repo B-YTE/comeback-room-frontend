@@ -1,4 +1,4 @@
-import type { JoinRoomDto } from '@/features/room/types/roomApi';
+import type { JoinRoomDto, RoomDetailDto } from '@/features/room/types/roomApi';
 
 export interface RoomEntryTarget {
   id: string;
@@ -9,10 +9,13 @@ export interface RoomEntryTarget {
 
 export type RoomEntryDialogState =
   | { kind: 'subscribe' | 'subscribed'; room: RoomEntryTarget; opensAt: string }
-  | { kind: 'code'; room: RoomEntryTarget }
+  | { kind: 'code'; room: RoomEntryTarget; detail: RoomDetailDto }
   | { kind: 'full' };
 
-// Router state passed to /rooms/:roomId after a successful join.
-export interface RoomPageState {
+export interface JoinedRoom {
+  kind: 'joined';
   entry: JoinRoomDto;
+  detail: RoomDetailDto;
 }
+
+export type RoomSession = { kind: 'replay' } | JoinedRoom;
