@@ -6,7 +6,7 @@ import { roomDetailOptions, joinRoom, leaveRoom } from '@/features/room/api/room
 import { roomTime } from '@/features/room/api/roomMapping';
 import { useChatSocket } from '@/features/room/hooks/useChatSocket';
 import type { RoomEventDto, RoomStatus } from '@/features/room/types/roomApi';
-import type { JoinedRoom } from '@/features/room/types/roomEntry';
+import type { JoinedRoom, RoomSnapshot } from '@/features/room/types/roomEntry';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 import { LogoutContext } from '@/shared/hooks/useLogout';
 import { createRoomSocket } from '@/shared/socket/createRoomSocket';
@@ -15,6 +15,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 interface RoomSocketState {
   connection: 'connecting' | 'connected' | 'closed';
   status: RoomStatus | 'DELETED';
+  clock: RoomSnapshot;
   participants?: number;
   error?: string;
 }
@@ -28,6 +29,7 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
   const [state, setState] = useState<RoomSocketState>({
     connection: 'connecting',
     status: entry.status,
+    clock: detail,
   });
   const connected = state.connection === 'connected';
   const { connectChat, disconnectChat, ...chat } = useChatSocket(
@@ -40,6 +42,7 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
     const room = { id: roomId, source: 'backend' } as const;
     const refresh = () => queries.fetchQuery(roomDetailOptions(room, sessionId));
     let initial = true;
+    let needsLiveSample = detail.status === 'SCHEDULED';
     let status: RoomStatus = entry.status;
     let serverTime = entry.serverTime ?? detail.serverTime;
     let tabId: string | undefined;
@@ -57,6 +60,7 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
     };
     const close = () => {
       closed = true;
+      document.removeEventListener('visibilitychange', syncClock);
       cancelCheck();
       disconnectChat(client);
       void client.deactivate();
@@ -87,7 +91,7 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
             if (!active() || revision !== version) return;
             if (latest.status === 'ENDED') return stop({ status: 'ENDED' });
             if (latest.status === 'LIVE') status = 'LIVE';
-            update({ status });
+            update({ status, clock: latest });
             scheduleCheck(latest.serverTime);
           } catch (error) {
             if (!active() || revision !== version) return;
@@ -100,6 +104,26 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
       );
     };
 
+    let lastSync = -Infinity;
+    const syncClock = async () => {
+      if (!active() || document.hidden || status !== 'LIVE' || performance.now() - lastSync < 10000)
+        return;
+      lastSync = performance.now();
+      const version = revision;
+      try {
+        const latest = await refresh();
+        if (!active() || version !== revision) return;
+        if (latest.status === 'ENDED') return stop({ status: 'ENDED' });
+        if (latest.status === 'LIVE') {
+          update({ clock: latest });
+          scheduleCheck(latest.serverTime);
+        }
+      } catch (error) {
+        if (!active() || version !== revision) return;
+        if (isAxiosError(error) && error.response?.status === 404) stop({ status: 'DELETED' });
+        // 일시적인 조회 오류 시 마지막 표본과 기존 종료 확인 타이머를 유지한다.
+      }
+    };
     const client = createRoomSocket(async () => {
       try {
         if (!active()) return '';
@@ -112,6 +136,8 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
           }
           if (!latest.joinable) throw new Error('지금은 입장할 수 없는 시청방입니다.');
           if (latest.status === 'LIVE') status = 'LIVE';
+          needsLiveSample = latest.status === 'SCHEDULED';
+          update({ clock: latest });
           serverTime = latest.serverTime;
         }
         const next = initial ? entry : await joinRoom(room, {});
@@ -150,6 +176,7 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
             status = 'LIVE';
             update({ status });
             scheduleCheck(event.serverTime ?? detail.startAt);
+            void syncClock();
             break;
           case 'ROOM_ENDED':
             stop({ status: 'ENDED' });
@@ -161,6 +188,7 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
       });
       connectChat(client);
       scheduleCheck(serverTime);
+      if (status === 'LIVE' && needsLiveSample) void syncClock();
     };
     client.onStompError = (frame) => {
       let message = frame.headers.message;
@@ -184,6 +212,7 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
         await leaveRoom(room, tabId).catch(() => undefined);
     };
     const unregister = registerBeforeSessionClear?.(leave);
+    document.addEventListener('visibilitychange', syncClock);
     client.activate();
     return () => {
       unregister?.();
