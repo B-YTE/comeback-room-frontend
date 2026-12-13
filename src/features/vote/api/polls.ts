@@ -1,3 +1,4 @@
+import { readAfterRoomStart } from '@/features/room/api/readAfterRoomStart';
 import { api } from '@/shared/api/axios';
 import type { ApiResponse } from '@/types/api';
 import type {
@@ -9,9 +10,11 @@ import type {
 
 // 투표 목록 조회
 export const getPolls = async (roomId: number, signal?: AbortSignal) => {
-  const { data } = await api.get<ApiResponse<PollListResponse>>(
-    `/api/v1/watching-rooms/${roomId}/polls`,
-    { signal },
+  const { data } = await readAfterRoomStart(
+    () =>
+      api.get<ApiResponse<PollListResponse>>(`/api/v1/watching-rooms/${roomId}/polls`, { signal }),
+    'NOT_WATCHING_ROOM_PARTICIPANT',
+    signal,
   );
 
   if (!Array.isArray(data.data?.polls)) {

@@ -34,3 +34,10 @@ export interface ChatMessageEvent {
   serverTime: string;
   payload: ChatMessage;
 }
+
+export interface ChatSocketError {
+  code: string;
+  message: string;
+  destination: string;
+  timestamp: string;
+}

@@ -126,8 +126,8 @@ export const useRoomEntry = () => {
         }
         return;
       }
-      // 비공개방은 이미 접속 중인 회원이 정원에 포함될 수 있다. 코드와 정원은 참가 응답으로 확인한다.
-      if (room.source === 'backend' && !detail.isPublic) {
+      // 이미 접속 중인 회원은 정원이 차도 재입장할 수 있다. 코드와 정원은 참가 응답으로 확인한다.
+      if (room.source === 'backend') {
         await enter(room, detail, {}, current);
         return;
       }
@@ -135,16 +135,10 @@ export const useRoomEntry = () => {
         setDialog({ kind: 'full' });
         return;
       }
-      if (
-        room.source === 'mock' &&
-        !detail.isPublic &&
-        !detail.isHost &&
-        !room.hasWatchingHistory
-      ) {
+      if (!detail.isPublic && !detail.isHost && !room.hasWatchingHistory) {
         requestCode(room, detail);
         return;
       }
-      if (room.source === 'backend') await enter(room, detail, {}, current);
     });
   const handleSubscribe = () =>
     run(async (current) => {
