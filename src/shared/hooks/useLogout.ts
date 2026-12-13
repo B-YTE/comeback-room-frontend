@@ -3,6 +3,7 @@ import { createContext, useContext } from 'react';
 export type LogoutSource = 'profile' | 'mypage';
 
 interface LogoutAction {
+  registerBeforeSessionClear: (callback: () => Promise<void>) => () => void;
   logout: (source: LogoutSource) => Promise<void>;
   isPending: boolean;
   error: { source: LogoutSource; message: string } | null;

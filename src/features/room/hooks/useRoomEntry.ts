@@ -1,8 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { useEffect, useRef, useState } from 'react';
 import { isAxiosError } from 'axios';
 import { useNavigate } from 'react-router-dom';
 import {
-  getRoomDetail,
+  roomDetailOptions,
   getSubscription,
   joinRoom,
   subscribeRoom,
@@ -18,6 +20,8 @@ import type { ApiErrorResponse } from '@/types/api';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 
 export const useRoomEntry = () => {
+  const client = useQueryClient();
+  const sessionId = useAuthStore((state) => state.sessionId);
   const [session, setSession] = useState<RoomSession | null>(null);
   const navigate = useNavigate();
   const [dialog, setDialog] = useState<RoomEntryDialogState | null>(null);
@@ -42,7 +46,8 @@ export const useRoomEntry = () => {
     setIsPending(true);
     setError('');
     const version = generation.current;
-    const current = () => generation.current === version;
+    const current = () =>
+      generation.current === version && useAuthStore.getState().sessionId === sessionId;
     try {
       await action(current);
     } catch (error) {
@@ -54,6 +59,11 @@ export const useRoomEntry = () => {
       busy.current = false;
       setIsPending(false);
     }
+  };
+  const requestCode = (room: RoomEntryTarget, detail: RoomDetailDto) => {
+    setSession(null);
+    setDialog({ kind: 'code', room, detail });
+    setError('');
   };
   const enter = async (
     room: RoomEntryTarget,
@@ -67,7 +77,7 @@ export const useRoomEntry = () => {
     } catch (error) {
       const code = isAxiosError<ApiErrorResponse>(error) ? error.response?.data?.code : undefined;
       if (current() && code === 'PRIVATE_CODE_REQUIRED') {
-        setDialog({ kind: 'code', room, detail });
+        requestCode(room, detail);
         return;
       }
       if (current() && code === 'WATCHING_ROOM_FULL') {
@@ -84,13 +94,13 @@ export const useRoomEntry = () => {
   const handleOpen = (room: RoomEntryTarget) => {
     if (room.source === 'mock') return checkRoom(room);
     navigate(`/rooms/${room.id}`, {
-      state: { fromList: true, hasWatchingHistory: room.hasWatchingHistory },
+      state: { fromList: true },
     });
   };
   const checkRoom = (room: RoomEntryTarget) =>
     run(async (current) => {
       setSession(null);
-      const detail = await getRoomDetail(room);
+      const detail = await client.fetchQuery(roomDetailOptions(room, sessionId));
       if (!current()) return;
       if (detail.status === 'ENDED') {
         if (room.source === 'backend') setSession({ kind: 'replay' });
@@ -116,15 +126,19 @@ export const useRoomEntry = () => {
         }
         return;
       }
+      // 이미 접속 중인 회원은 정원이 차도 재입장할 수 있다. 코드와 정원은 참가 응답으로 확인한다.
+      if (room.source === 'backend') {
+        await enter(room, detail, {}, current);
+        return;
+      }
       if ((detail.currentParticipants ?? 0) >= detail.maxParticipants) {
         setDialog({ kind: 'full' });
         return;
       }
       if (!detail.isPublic && !detail.isHost && !room.hasWatchingHistory) {
-        setDialog({ kind: 'code', room, detail });
+        requestCode(room, detail);
         return;
       }
-      if (room.source === 'backend') await enter(room, detail, {}, current);
     });
   const handleSubscribe = () =>
     run(async (current) => {
@@ -162,6 +176,7 @@ export const useRoomEntry = () => {
     isPending,
     handleOpen,
     checkRoom,
+    requestCode,
     handleClose,
     handleSubscribe,
     handleEnter,

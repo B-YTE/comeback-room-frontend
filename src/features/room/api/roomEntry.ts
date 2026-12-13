@@ -1,3 +1,4 @@
+import { queryOptions } from '@tanstack/react-query';
 import { api } from '@/shared/api/axios';
 import { pendingApi } from '@/shared/api/pendingApi';
 import type {
@@ -15,20 +16,23 @@ const requestRoom = async <T>(
   suffix = '',
   method: 'GET' | 'POST' | 'DELETE' = 'GET',
   data?: JoinRoomRequest,
+  signal?: AbortSignal,
 ): Promise<T> => {
   const path = `${encodeURIComponent(id)}${suffix}`;
-  if (source === 'mock') return pendingApi<T>(`rooms/${path}`, { method, data });
+  if (source === 'mock') return pendingApi<T>(`rooms/${path}`, { method, data, signal });
 
   const response = await api.request<ApiResponse<T>>({
     url: `/api/v1/watching-rooms/${path}`,
     method,
+    timeout: method === 'DELETE' ? 2000 : undefined,
     data,
+    signal,
   });
   return response.data.data;
 };
 
-export const getRoomDetail = async (room: RoomEntryTarget) => {
-  const detail = await requestRoom<RoomDetailDto>(room);
+export const getRoomDetail = async (room: RoomEntryTarget, signal?: AbortSignal) => {
+  const detail = await requestRoom<RoomDetailDto>(room, '', 'GET', undefined, signal);
   if (
     String(detail.roomId) !== room.id ||
     !['SCHEDULED', 'LIVE', 'ENDED'].includes(detail.status)
@@ -37,6 +41,16 @@ export const getRoomDetail = async (room: RoomEntryTarget) => {
   }
   return detail;
 };
+// 입장, 재연결, 상태 전환 시점에만 명시적으로 조회한다. 방장 전용 정보는 조회가 끝나면 캐시에 남기지 않는다.
+export const roomDetailOptions = (room: RoomEntryTarget, sessionId: number) =>
+  queryOptions({
+    queryKey: ['room-detail', sessionId, room.source, room.id],
+    queryFn: ({ signal }) => getRoomDetail(room, signal),
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+  });
+
 export const getSubscription = (room: RoomEntryTarget) =>
   requestRoom<SubscriptionDto>(room, '/notification-subscription');
 export const subscribeRoom = (room: RoomEntryTarget) =>
@@ -52,7 +66,15 @@ export const joinRoom = async (room: RoomEntryTarget, data: JoinRoomRequest) => 
     throw new Error('시청방 참가 정보를 확인할 수 없습니다.');
   return result;
 };
-export const getParticipants = async (room: RoomEntryTarget) =>
-  (await requestRoom<{ participants: ParticipantDto[] }>(room, '/participants')).participants;
+export const getParticipants = async (room: RoomEntryTarget, signal?: AbortSignal) =>
+  (
+    await requestRoom<{ participants: ParticipantDto[] }>(
+      room,
+      '/participants',
+      'GET',
+      undefined,
+      signal,
+    )
+  ).participants;
 export const leaveRoom = (room: RoomEntryTarget, tabId: string) =>
   requestRoom<null>(room, `/participants?tabId=${encodeURIComponent(tabId)}`, 'DELETE');

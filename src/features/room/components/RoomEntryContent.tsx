@@ -15,7 +15,6 @@ export const RoomEntryContent = ({ roomId }: { roomId: string }) => {
     entry.checkRoom({
       id: roomId,
       source: 'backend',
-      hasWatchingHistory: state?.hasWatchingHistory === true,
     });
   const start = useEffectEvent(open);
 
@@ -26,8 +25,16 @@ export const RoomEntryContent = ({ roomId }: { roomId: string }) => {
   }, []);
 
   if (entry.session?.kind === 'replay') return <ReplayRoomContent />;
-  if (entry.session?.kind === 'joined')
-    return <WatchingRoomContent session={entry.session} onRetry={open} />;
+  if (entry.session?.kind === 'joined') {
+    const session = entry.session;
+    return (
+      <WatchingRoomContent
+        session={session}
+        onRetry={open}
+        onCodeRequired={() => entry.requestCode({ id: roomId, source: 'backend' }, session.detail)}
+      />
+    );
+  }
 
   const exit = () => {
     if (state?.fromList) navigate(-1);
