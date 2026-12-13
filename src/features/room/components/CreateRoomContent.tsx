@@ -22,6 +22,17 @@ type RoomVisibility = 'public' | 'private';
 // 지금 기준 다음 정각 (14:35 → 15:00, 23:20 → 00:00)
 const getNextHour = () => `${String((new Date().getHours() + 1) % 24).padStart(2, '0')}:00`;
 
+// 고화질 썸네일이 없는 영상은 maxresdefault가 404와 함께 120px 회색 이미지를 주므로 hqdefault로 바꾼다
+const fallbackToHqThumbnail = (event: React.SyntheticEvent<HTMLImageElement>) => {
+  const image = event.currentTarget;
+  if (
+    image.src.includes('/maxresdefault.jpg') &&
+    (event.type === 'error' || image.naturalWidth <= 120)
+  ) {
+    image.src = image.src.replace('/maxresdefault.jpg', '/hqdefault.jpg');
+  }
+};
+
 // watch?v=, youtu.be/, shorts/, embed/, live/ 주소에서 영상 ID(11자)를 꺼낸다
 const getYoutubeVideoId = (url: string) => {
   try {
@@ -311,8 +322,10 @@ export const CreateRoomContent = () => {
               </p>
 
               <img
-                src={videoId ? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg` : previewImage}
+                src={videoId ? `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg` : previewImage}
                 alt="시청방 썸네일"
+                onLoad={fallbackToHqThumbnail}
+                onError={fallbackToHqThumbnail}
                 className="aspect-video w-full rounded-md object-cover"
               />
 
