@@ -1,5 +1,8 @@
+import { useId, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 
+import { ParticipantListPopover } from '@/features/room/components/ParticipantListPopover';
+import { RoomEndedDialog } from '@/features/room/components/RoomEndedDialog';
 import { useRoomParticipants } from '@/features/room/hooks/useRoomParticipants';
 import { useRoomSocket } from '@/features/room/hooks/useRoomSocket';
 import type { RoomPageState } from '@/features/room/types/roomEntry';
@@ -20,6 +23,9 @@ export const WatchingRoomContent = () => {
   const { connection, status, participants, error } = useRoomSocket(roomId, entry);
   const members = useRoomParticipants(roomId, connection === 'connected', participants);
   const navigate = useNavigate();
+  const participantListId = useId();
+  const [isParticipantListOpen, setIsParticipantListOpen] = useState(false);
+  const [isEndedDialogDismissed, setIsEndedDialogDismissed] = useState(false);
 
   return (
     <main className="flex flex-col gap-3 py-12">
@@ -37,25 +43,25 @@ export const WatchingRoomContent = () => {
         </p>
       )}
       {members.data && (
-        <ul className="flex flex-col gap-2">
-          {members.data.map((member) => (
-            <li key={member.memberId} className="flex items-center gap-3">
-              {member.profileImageUrl ? (
-                <img
-                  src={member.profileImageUrl}
-                  alt=""
-                  className="size-8 rounded-full object-cover"
-                />
-              ) : (
-                <span className="flex size-8 items-center justify-center rounded-full bg-accent-engagement-solid typo-caption text-static-white">
-                  {member.nickname.slice(0, 2)}
-                </span>
-              )}
-              <span className="typo-label-medium text-label-strong">{member.nickname}</span>
-              {member.isHost && <span className="typo-caption text-primary-normal">방장</span>}
-            </li>
-          ))}
-        </ul>
+        <div className="relative w-fit">
+          <Button
+            variant="secondary"
+            className="w-fit"
+            aria-expanded={isParticipantListOpen}
+            aria-controls={participantListId}
+            onClick={() => setIsParticipantListOpen((open) => !open)}
+          >
+            참여자 목록
+          </Button>
+          {isParticipantListOpen && (
+            <ParticipantListPopover
+              id={participantListId}
+              participants={members.data}
+              onClose={() => setIsParticipantListOpen(false)}
+              className="absolute top-full left-0 mt-2"
+            />
+          )}
+        </div>
       )}
       {members.error && (
         <p role="alert" className="typo-body-large text-status-negative">
@@ -71,6 +77,13 @@ export const WatchingRoomContent = () => {
       <Button variant="secondary" className="w-fit" onClick={() => navigate('/')}>
         나가기
       </Button>
+      {status === 'ENDED' && !isEndedDialogDismissed && (
+        // shortcut: 다시보기 화면 라우트가 없어 '다시보기로 이동'은 비활성, 라우트 생기면 onReplay 연결
+        <RoomEndedDialog
+          onClose={() => setIsEndedDialogDismissed(true)}
+          onLeave={() => navigate('/')}
+        />
+      )}
     </main>
   );
 };

@@ -5,7 +5,7 @@ import { IconClose } from '@/shared/ui/icons';
 
 interface DialogProps {
   title: string;
-  description: string;
+  description?: string;
   onClose: () => void;
   children: ReactNode;
   className?: string;
@@ -44,7 +44,7 @@ export const Dialog = ({
     <dialog
       ref={ref}
       aria-labelledby={`${id}-title`}
-      aria-describedby={`${id}-description`}
+      aria-describedby={description ? `${id}-description` : undefined}
       onCancel={(event) => {
         event.preventDefault();
         onClose();
@@ -82,9 +82,11 @@ export const Dialog = ({
           <h2 id={`${id}-title`} className="typo-heading-h1 text-label-strong">
             {title}
           </h2>
-          <p id={`${id}-description`} className="typo-heading-h4 text-label-neutral">
-            {description}
-          </p>
+          {description && (
+            <p id={`${id}-description`} className="typo-heading-h4 text-label-neutral">
+              {description}
+            </p>
+          )}
         </div>
         {children}
       </div>
