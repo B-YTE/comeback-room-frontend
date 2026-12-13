@@ -9,7 +9,7 @@ export interface ChatMessage {
   chatId: number;
   sender: ChatSender;
   content: string;
-  videoPositionSecond: number;
+  videoPositionSecond?: number | null;
   createdAt: string;
 }
 

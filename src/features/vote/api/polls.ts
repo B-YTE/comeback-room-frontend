@@ -17,7 +17,25 @@ export const getPolls = async (roomId: number, signal?: AbortSignal) => {
     signal,
   );
 
-  if (!Array.isArray(data.data?.polls)) {
+  if (
+    !Array.isArray(data.data?.polls) ||
+    data.data.polls.some(
+      (p) =>
+        !Number.isSafeInteger(p?.pollId) ||
+        typeof p.question !== 'string' ||
+        !['ONGOING', 'ENDED'].includes(p.status) ||
+        !Number.isSafeInteger(p.totalVoteCount) ||
+        p.totalVoteCount < 0 ||
+        !Array.isArray(p.pollOptions) ||
+        p.pollOptions.some(
+          (o) =>
+            !Number.isSafeInteger(o?.pollOptionId) ||
+            typeof o.content !== 'string' ||
+            !Number.isSafeInteger(o.voteCount) ||
+            o.voteCount < 0,
+        ),
+    )
+  ) {
     throw new Error('투표 목록 응답이 올바르지 않습니다.');
   }
 

@@ -32,16 +32,25 @@ const requestRoom = async <T>(
 };
 
 export const getRoomDetail = async (room: RoomEntryTarget, signal?: AbortSignal) => {
+  const sent = performance.now();
   const detail = await requestRoom<RoomDetailDto>(room, '', 'GET', undefined, signal);
   if (
+    !detail ||
+    !Number.isSafeInteger(detail.roomId) ||
+    typeof detail.title !== 'string' ||
+    !detail.title.trim() ||
+    typeof detail.host?.nickname !== 'string' ||
+    (detail.tags != null &&
+      (!Array.isArray(detail.tags) || detail.tags.some((t) => typeof t !== 'string'))) ||
     String(detail.roomId) !== room.id ||
     !['SCHEDULED', 'LIVE', 'ENDED'].includes(detail.status)
   ) {
     throw new Error('삭제되었거나 확인할 수 없는 시청방입니다.');
   }
-  return detail;
+  // HTTP 왕복 시간의 중간을 서버 표본 시점으로 추정한다.
+  return { ...detail, sampledAt: (sent + performance.now()) / 2 };
 };
-// 입장, 재연결, 상태 전환 시점에만 명시적으로 조회한다. 방장 전용 정보는 조회가 끝나면 캐시에 남기지 않는다.
+// 입장, 재연결, 탭 복귀, 상태 전환 시점에만 명시적으로 조회한다. 방장 전용 정보는 조회가 끝나면 캐시에 남기지 않는다.
 export const roomDetailOptions = (room: RoomEntryTarget, sessionId: number) =>
   queryOptions({
     queryKey: ['room-detail', sessionId, room.source, room.id],

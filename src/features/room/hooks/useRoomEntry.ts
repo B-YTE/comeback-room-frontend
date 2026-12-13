@@ -14,8 +14,9 @@ import type {
   RoomEntryDialogState,
   RoomEntryTarget,
   RoomSession,
+  RoomSnapshot,
 } from '@/features/room/types/roomEntry';
-import type { JoinRoomDto, JoinRoomRequest, RoomDetailDto } from '@/features/room/types/roomApi';
+import type { JoinRoomDto, JoinRoomRequest } from '@/features/room/types/roomApi';
 import type { ApiErrorResponse } from '@/types/api';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 
@@ -60,14 +61,14 @@ export const useRoomEntry = () => {
       setIsPending(false);
     }
   };
-  const requestCode = (room: RoomEntryTarget, detail: RoomDetailDto) => {
+  const requestCode = (room: RoomEntryTarget, detail: RoomSnapshot) => {
     setSession(null);
     setDialog({ kind: 'code', room, detail });
     setError('');
   };
   const enter = async (
     room: RoomEntryTarget,
-    detail: RoomDetailDto,
+    detail: RoomSnapshot,
     request: JoinRoomRequest,
     current: () => boolean,
   ) => {
@@ -103,7 +104,7 @@ export const useRoomEntry = () => {
       const detail = await client.fetchQuery(roomDetailOptions(room, sessionId));
       if (!current()) return;
       if (detail.status === 'ENDED') {
-        if (room.source === 'backend') setSession({ kind: 'replay' });
+        if (room.source === 'backend') setSession({ kind: 'replay', detail });
         else setError('개발용 예시 방은 실제 다시보기에 연결되지 않습니다.');
         return;
       }

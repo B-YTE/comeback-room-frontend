@@ -1,3 +1,5 @@
+import { RoomChatMessage } from './RoomChatMessage';
+import { YouTubePlayer } from './YouTubePlayer';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button } from '@/shared/ui/Button';
@@ -60,6 +62,7 @@ export const WatchingRoomContent = ({
   const navigate = useNavigate();
 
   const {
+    clock,
     connection,
     status,
     participants,
@@ -168,7 +171,7 @@ export const WatchingRoomContent = ({
       </section>
     );
   return (
-    <main className="w-full pt-10 pb-24">
+    <main className="max-sm:-mx-16 max-sm:w-screen max-sm:px-[16px] w-full pt-10 pb-24">
       {/* 1. 시청방 제목 영역 */}
       <section className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-5">
@@ -257,25 +260,22 @@ export const WatchingRoomContent = ({
         {/* 왼쪽 영역 */}
         <div className="min-w-0">
           {/* 유튜브 영상 영역 */}
-          <div className="relative aspect-video overflow-hidden rounded-[20px] bg-black">
-            {detail.videoThumbnailUrl && (
-              <img
-                src={detail.videoThumbnailUrl}
-                alt={detail.videoTitle}
-                className="h-full w-full object-cover"
-              />
-            )}
-
-            {/* 유튜브 재생 버튼 */}
-            <div
-              aria-hidden="true"
-              className="absolute top-1/2 left-1/2 flex h-[56px] w-[82px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[16px] bg-[#FF0000]"
-            >
-              <svg width="36" height="36" viewBox="0 0 24 24" fill="white">
-                <path d="M8 5v14l12-7z" />
-              </svg>
+          {status === 'LIVE' ? (
+            <YouTubePlayer mode="LIVE" detail={clock} />
+          ) : (
+            <div className="relative mb-5 aspect-video min-h-[200px] overflow-hidden rounded-[20px] bg-black">
+              {detail.videoThumbnailUrl && (
+                <img
+                  src={detail.videoThumbnailUrl}
+                  alt={detail.videoTitle}
+                  className="h-full w-full object-cover"
+                />
+              )}
+              <div className="absolute inset-0 grid place-items-center bg-black/55 font-semibold text-white">
+                라이브 시작 대기 중
+              </div>
             </div>
-          </div>
+          )}
 
           {/* 3. 리액션 버튼 */}
           <div className="mt-3 flex items-center gap-3">
@@ -535,52 +535,9 @@ export const WatchingRoomContent = ({
               <p className="text-sm text-[#92929E]">첫 번째 채팅을 남겨보세요!</p>
             )}
 
-            {messages.map((message) => {
-              const minutes = Math.floor(message.videoPositionSecond / 60);
-              const seconds = message.videoPositionSecond % 60;
-
-              const chatTime =
-                String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
-
-              return (
-                <div key={message.chatId} className="flex items-start gap-3">
-                  {/* 프로필 이미지 */}
-                  {message.sender.profileImageUrl ? (
-                    <img
-                      src={message.sender.profileImageUrl}
-                      alt=""
-                      className="h-9 w-9 shrink-0 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#32323B] text-sm text-white">
-                      {(message.sender.nickname ?? '?').slice(0, 1)}
-                    </div>
-                  )}
-
-                  <div className="min-w-0 flex-1">
-                    {/* 닉네임 및 채팅 시간 */}
-                    <div className="mb-2 flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-white">
-                        {message.sender.nickname ?? '알 수 없는 사용자'}
-                      </span>
-
-                      {message.sender.isHost && (
-                        <span className="rounded-[4px] bg-[#7B0929] px-2 py-1 text-xs text-[#FF376F]">
-                          방장
-                        </span>
-                      )}
-
-                      <span className="text-xs text-[#92929E]">{chatTime}</span>
-                    </div>
-
-                    {/* 실제 채팅 내용 */}
-                    <p className="text-sm break-words whitespace-pre-wrap text-[#E4E4EA]">
-                      {message.content}
-                    </p>
-                  </div>
-                </div>
-              );
-            })}
+            {messages.map((message) => (
+              <RoomChatMessage key={message.chatId} message={message} />
+            ))}
           </div>
 
           {canReadHistory && !isChatLoading && (hasMore || chatHistoryError) && (

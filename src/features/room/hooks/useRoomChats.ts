@@ -19,6 +19,7 @@ export const useRoomChats = (roomId: number, enabled: boolean) => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [hasMore, setHasMore] = useState(false);
+  const [complete, setComplete] = useState(false);
   const cursor = useRef(0);
   const request = useRef<AbortController | null>(null);
 
@@ -53,6 +54,7 @@ export const useRoomChats = (roomId: number, enabled: boolean) => {
         setMessages((previous) => mergeMessages(previous, result.messages));
         cursor.current = next;
         setHasMore(result.hasNext);
+        setComplete(!result.hasNext);
         if (!result.hasNext) break;
       }
     } catch (err) {
@@ -79,5 +81,13 @@ export const useRoomChats = (roomId: number, enabled: boolean) => {
     };
   }, [loadMore]);
 
-  return { messages, isLoading: enabled && isLoading, error, addMessage, hasMore, loadMore };
+  return {
+    complete: complete && !error && !isLoading,
+    messages,
+    isLoading: enabled && isLoading,
+    error,
+    addMessage,
+    hasMore,
+    loadMore,
+  };
 };

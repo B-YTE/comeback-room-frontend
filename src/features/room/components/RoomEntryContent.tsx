@@ -24,7 +24,7 @@ export const RoomEntryContent = ({ roomId }: { roomId: string }) => {
     return () => window.clearTimeout(timer);
   }, []);
 
-  if (entry.session?.kind === 'replay') return <ReplayRoomContent />;
+  if (entry.session?.kind === 'replay') return <ReplayRoomContent detail={entry.session.detail} />;
   if (entry.session?.kind === 'joined') {
     const session = entry.session;
     return (

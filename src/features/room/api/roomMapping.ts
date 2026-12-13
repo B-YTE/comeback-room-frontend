@@ -1,7 +1,7 @@
 import type { RoomEntryTarget } from '@/features/room/types/roomEntry';
 import type { CreatedRoomDto, HistoryRoomDto } from '@/features/room/types/roomApi';
 
-const formatDuration = (seconds: number) =>
+export const formatDuration = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
 // The API's startAt has KST semantics even when its ISO string has no offset.

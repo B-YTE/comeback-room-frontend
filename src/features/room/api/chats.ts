@@ -22,5 +22,20 @@ export const getChats = async (
     signal,
   );
 
-  return data.data;
+  const page = data.data;
+  if (
+    !Array.isArray(page?.messages) ||
+    typeof page.hasNext !== 'boolean' ||
+    (page.hasNext && !Number.isSafeInteger(page.nextCursor)) ||
+    page.messages.some(
+      (m) =>
+        !Number.isSafeInteger(m?.chatId) ||
+        !m.sender ||
+        typeof m.content !== 'string' ||
+        (m.sender.nickname != null && typeof m.sender.nickname !== 'string'),
+    )
+  ) {
+    throw new Error('채팅 목록 응답이 올바르지 않습니다.');
+  }
+  return page;
 };
