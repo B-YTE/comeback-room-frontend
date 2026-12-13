@@ -7,7 +7,7 @@ import { cn } from '@/shared/utils/cn';
 
 export interface NavbarUser {
   nickname: string;
-  profileImageUrl?: string;
+  profileImageUrl?: string | null;
 }
 
 const links = [
@@ -19,12 +19,19 @@ const links = [
 const itemStyle =
   'flex w-full items-center gap-5.25 rounded-medium px-5 py-3 typo-heading-medium text-label-normal';
 
-const Avatar = ({ src }: { src?: string }) =>
-  src ? (
-    <img src={src} alt="" className="size-14 shrink-0 rounded-full object-cover" />
+const Avatar = ({ src }: { src?: string | null }) => {
+  const [failed, setFailed] = useState(false);
+  return src && !failed ? (
+    <img
+      onError={() => setFailed(true)}
+      src={src}
+      alt=""
+      className="size-14 shrink-0 rounded-full object-cover"
+    />
   ) : (
     <span aria-hidden="true" className="size-14 shrink-0 rounded-full bg-gray-200" />
   );
+};
 
 // Figma 612:7204. 알림과 같은 auto popover로 두 패널이 동시에 열리지 않게 한다.
 export const ProfileDropdown = ({ user }: { user: NavbarUser }) => {
@@ -39,12 +46,12 @@ export const ProfileDropdown = ({ user }: { user: NavbarUser }) => {
         popoverTarget={id}
         aria-controls={id}
         aria-expanded={open}
-        aria-label={`${user.nickname} 프로필 메뉴`}
+        aria-label={user.nickname ? `${user.nickname} 프로필 메뉴` : '프로필 메뉴'}
         title={user.nickname}
         className="flex min-h-16 min-w-0 items-center justify-center gap-5 rounded-small focus-visible:outline-2 focus-visible:outline-line-focus max-sm:size-16"
       >
-        <Avatar src={user.profileImageUrl} />
-        <span className="hidden truncate typo-heading-medium text-label-strong sm:block lg:hidden xl:block">
+        <Avatar key={user.profileImageUrl} src={user.profileImageUrl} />
+        <span className="hidden w-[6em] truncate text-left typo-heading-medium text-label-strong sm:block lg:hidden xl:block">
           {user.nickname}
         </span>
       </button>
@@ -66,7 +73,7 @@ export const ProfileDropdown = ({ user }: { user: NavbarUser }) => {
         className="inset-auto top-48 right-6 m-0 max-h-[calc(100dvh-9rem)] w-94.5 max-w-[calc(100%-2rem)] flex-col gap-4 overflow-y-auto rounded-large border border-line-normal bg-background-surface p-5 shadow-[0_5.33px_16px_-2.67px_#00000052] backdrop-blur-md open:flex lg:top-36 lg:right-10 lg:max-h-[calc(100dvh-7rem)] xl:right-[max(2rem,50%_-_38rem)]"
       >
         <div className="flex shrink-0 items-center gap-5 border-b border-line-strong px-8 py-5">
-          <Avatar src={user.profileImageUrl} />
+          <Avatar key={user.profileImageUrl} src={user.profileImageUrl} />
           <span className="truncate typo-heading-medium text-label-strong">{user.nickname}</span>
         </div>
         {links.map(({ to, label, Icon }) => (
