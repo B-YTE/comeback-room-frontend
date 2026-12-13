@@ -9,17 +9,32 @@ import { IconChevronDown, IconClock } from '@/shared/ui/icons';
 import { TextField } from '@/shared/ui/TextField';
 
 const MIN_VOTE_OPTIONS = 2;
-// shortcut: 선택지 상한·마감 시간 목록은 Figma에 없어 임시로 정함, 백엔드 명세 확정 시 맞출 것
-const MAX_VOTE_OPTIONS = 6;
+const MAX_VOTE_OPTIONS = 4;
 const DEADLINE_MINUTES = [5, 10, 15, 30, 60];
 
 const voteSchema = z.object({
-  question: z.string().trim().min(1, '투표 질문을 입력해주세요.'),
+  question: z
+    .string()
+    .trim()
+    .min(1, '투표 질문을 입력해주세요.')
+    .max(50, '투표 질문은 최대 50자입니다.'),
   options: z
-    .array(z.object({ value: z.string().trim().min(1, '선택지를 입력해주세요.') }))
+    .array(
+      z.object({
+        value: z
+          .string()
+          .trim()
+          .min(1, '선택지를 입력해주세요.')
+          .max(20, '선택지는 최대 20자입니다.'),
+      }),
+    )
     .min(MIN_VOTE_OPTIONS)
-    .max(MAX_VOTE_OPTIONS),
-  deadlineMinutes: z.coerce.number<string>(),
+    .max(MAX_VOTE_OPTIONS)
+    .refine(
+      (options) => new Set(options.map((option) => option.value)).size === options.length,
+      '중복된 선택지는 입력할 수 없습니다.',
+    ),
+  deadlineMinutes: z.coerce.number<string>().int().positive(),
 });
 
 export type CreateVoteValues = z.output<typeof voteSchema>;
@@ -52,7 +67,10 @@ export const CreateVoteDialog = ({
   const { fields, append, remove } = useFieldArray({ control, name: 'options' });
   const errorMessage =
     errors.question?.message ??
-    (Array.isArray(errors.options) ? errors.options.find(Boolean)?.value?.message : undefined);
+    errors.options?.root?.message ??
+    errors.options?.message ??
+    errors.options?.find?.((option) => option?.value?.message)?.value?.message ??
+    errors.deadlineMinutes?.message;
 
   return (
     <Dialog
