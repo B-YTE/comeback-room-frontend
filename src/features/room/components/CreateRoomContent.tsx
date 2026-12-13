@@ -15,6 +15,7 @@ import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 import { createRoom } from '@/features/room/api/createRoom';
+import { PrivateRoomCreatedDialog } from '@/features/room/components/PrivateRoomCreatedDialog';
 
 type RoomVisibility = 'public' | 'private';
 
@@ -46,11 +47,16 @@ export const CreateRoomContent = () => {
   const [startDate, setStartDate] = useState('');
   const [startTime, setStartTime] = useState(getNextHour);
   const [isCancelOpen, setIsCancelOpen] = useState(false);
+  const [createdCode, setCreatedCode] = useState<string | null>(null);
   const navigate = useNavigate();
   const creation = useMutation({
     mutationFn: createRoom,
-    // 방은 예정(SCHEDULED) 상태로 생기므로 바로 입장하지 않고 내가 만든 시청방 목록으로 보낸다
-    onSuccess: () => navigate('/mypage/created-rooms'),
+    // 방은 예정(SCHEDULED) 상태로 생기므로 바로 입장하지 않고 내가 만든 시청방 목록으로 보낸다.
+    // 비공개방은 입장 코드 팝업을 먼저 띄우고, 공개방은 목록 화면에서 스낵바를 띄운다.
+    onSuccess: (_, { privateCode }) => {
+      if (privateCode) setCreatedCode(privateCode);
+      else navigate('/mypage/created-rooms', { state: { roomCreated: true } });
+    },
     onError: (error) => alert(getErrorMessage(error)),
   });
 
@@ -388,6 +394,12 @@ export const CreateRoomContent = () => {
           confirmLabel="나가기"
           onClose={() => setIsCancelOpen(false)}
           onConfirm={() => window.history.back()}
+        />
+      )}
+      {createdCode && (
+        <PrivateRoomCreatedDialog
+          code={createdCode}
+          onClose={() => navigate('/mypage/created-rooms')}
         />
       )}
     </main>

@@ -1,5 +1,6 @@
 import { MY_ROOM_SOURCE } from '@/features/room/api/myRoomPage';
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteCreatedRoom, getDeleteError } from '@/features/room/api/createdRooms';
 
@@ -8,6 +9,7 @@ import { useRoomEntry } from '@/features/room/hooks/useRoomEntry';
 import { ArtistFilter } from '@/features/room/components/ArtistFilter';
 import { DeleteRoomDialog } from '@/features/room/components/DeleteRoomDialog';
 import { RoomCardActions } from '@/features/room/components/RoomCardActions';
+import { RoomCreatedSnackbar } from '@/features/room/components/RoomCreatedSnackbar';
 import type { CreatedRoom } from '@/features/room/types/createdRooms';
 import { useCreatedRooms } from '@/features/room/hooks/useCreatedRooms';
 import { Button } from '@/shared/ui/Button';
@@ -31,6 +33,14 @@ const TIME_FORMAT = new Intl.DateTimeFormat('ko-KR', {
 
 export const CreatedRoomsContent = () => {
   const entry = useRoomEntry();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const roomCreated = (location.state as { roomCreated?: boolean } | null)?.roomCreated === true;
+  // state를 지워서 새로고침·뒤로가기로 스낵바가 다시 뜨지 않게 한다
+  const closeSnackbar = useCallback(
+    () => navigate(location.pathname, { replace: true, state: null }),
+    [navigate, location.pathname],
+  );
   const [deleting, setDeleting] = useState<CreatedRoom | null>(null);
   const [selected, setSelected] = useState('전체');
   const [page, setPage] = useState(1);
@@ -173,6 +183,7 @@ export const CreatedRoomsContent = () => {
             : '생성한 시청방 조회는 서버 구현을 기다리고 있습니다.'}
         </p>
       )}
+      {roomCreated && <RoomCreatedSnackbar onClose={closeSnackbar} />}
     </div>
   );
 };
