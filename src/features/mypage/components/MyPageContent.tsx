@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { isAxiosError } from 'axios';
+import { useRef, useState } from 'react';
+import { getProfileErrorMessage } from '@/features/mypage/api/profile';
 import { useProfile } from '@/features/mypage/hooks/useProfile';
-import { getErrorMessage } from '@/shared/api/getErrorMessage';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { Link } from 'react-router-dom';
 
 import arrowUrl from '@/assets/mypage/arrow.svg';
@@ -30,12 +30,34 @@ const NAVIGATION_ITEMS = [
 const SECTION_CLASS_NAME =
   'flex flex-col gap-10 rounded-extralarge border border-line-focus bg-background-surface p-6';
 
-// Figma GUI > 마이페이지 (333:603). 프로필 API는 개발용 MSW를 사용한다.
+// Figma GUI > 마이페이지 (333:603).
 export const MyPageContent = () => {
+  const sessionId = useAuthStore((state) => state.sessionId);
+  return <MyPageSession key={sessionId} />;
+};
+
+const MyPageSession = () => {
+  const [failedImage, setFailedImage] = useState<string | null>(null);
   const { profile, nickname } = useProfile();
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? profile.data?.nickname ?? '';
   const valid = /^[가-힣a-zA-Z0-9]{2,10}$/.test(value);
+  const submitting = useRef(false);
+  const canSubmit =
+    !!profile.data && valid && !nickname.isPending && value !== profile.data.nickname;
+  const handleSubmit = () => {
+    if (!canSubmit || submitting.current) return;
+    submitting.current = true;
+    nickname.mutate(
+      { nickname: value },
+      {
+        onSuccess: () => setDraft(null),
+        onSettled: () => {
+          submitting.current = false;
+        },
+      },
+    );
+  };
   const [isWithdrawalOpen, setIsWithdrawalOpen] = useState(false);
   const { logout, isPending, error } = useLogout('mypage');
 
@@ -79,10 +101,11 @@ export const MyPageContent = () => {
           <div className="flex flex-col items-center gap-8 px-4 sm:flex-row sm:gap-16 sm:px-8">
             <div className="relative shrink-0">
               <div className="flex size-45 items-center justify-center rounded-full bg-background-elevated">
-                {profile.data?.profileImageUrl ? (
+                {profile.data?.profileImageUrl && failedImage !== profile.data.profileImageUrl ? (
                   <img
                     src={profile.data.profileImageUrl}
                     alt="프로필"
+                    onError={() => setFailedImage(profile.data.profileImageUrl)}
                     className="size-full rounded-full object-cover"
                   />
                 ) : (
@@ -113,17 +136,13 @@ export const MyPageContent = () => {
                     nickname.reset();
                   }}
                   disabled={!profile.data || nickname.isPending}
+                  aria-invalid={draft !== null && !valid}
                   aria-describedby="nickname-help mypage-notice"
                   className="h-15 min-w-0 flex-1 typo-heading-regular"
                 />
                 <TextFieldButton
-                  disabled={
-                    !profile.data || !valid || nickname.isPending || value === profile.data.nickname
-                  }
-                  onClick={() => {
-                    if (valid && !nickname.isPending)
-                      nickname.mutate({ nickname: value }, { onSuccess: () => setDraft(null) });
-                  }}
+                  disabled={!canSubmit}
+                  onClick={handleSubmit}
                   className="h-15 w-full disabled:bg-label-normal disabled:text-background-base sm:w-42.5"
                 >
                   닉네임 수정
@@ -172,20 +191,14 @@ export const MyPageContent = () => {
           role="status"
           className="text-center typo-body-medium text-label-neutral"
         >
-          {profile.isPending
+          {profile.isFetching && !profile.data
             ? '프로필을 불러오는 중입니다.'
-            : profile.isError
-              ? profile.error instanceof Error && !isAxiosError(profile.error)
-                ? profile.error.message
-                : getErrorMessage(profile.error)
-              : nickname.isError
-                ? getErrorMessage(nickname.error)
-                : nickname.isSuccess
-                  ? '닉네임이 수정되었습니다. 개발용 변경은 서버에 저장되지 않습니다.'
-                  : import.meta.env.DEV
-                    ? '개발용 예시 프로필입니다. 변경 사항은 실제 서버에 저장되지 않습니다.'
-                    : '프로필 기능을 준비 중입니다.'}
-          {profile.isError && (
+            : nickname.isError
+              ? getProfileErrorMessage(nickname.error)
+              : profile.isError
+                ? getProfileErrorMessage(profile.error)
+                : nickname.isSuccess && '닉네임이 수정되었습니다.'}
+          {profile.isError && !profile.isFetching && (
             <button type="button" onClick={() => void profile.refetch()}>
               다시 시도
             </button>
