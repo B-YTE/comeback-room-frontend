@@ -1,5 +1,8 @@
 import type { WatchingRoomListDto } from '../types/roomApi';
 
+export const KEYWORD_LIMIT = 50;
+export const roomKeyword = (value: string) => value.trim().slice(0, KEYWORD_LIMIT).trimEnd();
+
 export const ROOM_PAGE_SIZE = 9;
 const MAX_PAGE = 1001; // 서버 page 상한 1000에 대응하는 UI 페이지
 export const SORT_PARAMS = {
@@ -25,7 +28,7 @@ export function readRoomList(params: URLSearchParams) {
     sort: SORT_PARAMS[filters.sort],
     visibility: VISIBILITY_PARAMS[filters.visibility],
     status: status === 'LIVE' || status === 'SCHEDULED' ? status : 'ALL',
-    keyword: (params.get('keyword') ?? '').trim().slice(0, 50),
+    keyword: roomKeyword(params.get('keyword') ?? ''),
     page: page - 1,
     size: ROOM_PAGE_SIZE,
   } as const;

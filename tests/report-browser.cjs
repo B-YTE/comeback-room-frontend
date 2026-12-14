@@ -256,7 +256,7 @@ for (const width of [1440, 390])
       mode = 403;
       await page.locator('[name=loginId]').fill('testerB');
       await page.locator('[name=password]').fill('Password123!');
-      await page.locator('button[type=submit]').click();
+      await page.getByRole('button', { name: '로그인', exact: true }).click();
       await page.waitForURL(origin + '/');
       await go(1);
       await page.getByText(/권한이 없습니다/).waitFor();

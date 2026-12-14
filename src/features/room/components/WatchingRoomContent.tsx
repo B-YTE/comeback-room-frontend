@@ -114,13 +114,15 @@ export const WatchingRoomContent = ({
   const canInteract = connection === 'connected' && (isWaiting || status === 'LIVE');
   const canManagePoll = detail.isHost && canInteract;
   const canReadHistory = canInteract && (detail.isHost || !isWaiting);
-  const polls = usePolls(numericRoomId, canReadHistory);
+  // 공개방은 시작 전에도 조회할 수 있다. 참여는 기존 방장/LIVE 조건을 유지한다.
+  const canVote = canInteract && (detail.isHost || status === 'LIVE');
+  const polls = usePolls(numericRoomId, canInteract);
   const count = participants ?? members.data?.length ?? detail.currentParticipants ?? 0;
   const createPollMutation = useCreatePoll(numericRoomId);
   const votePollMutation = useVotePoll(numericRoomId);
   const deletePollMutation = useDeletePoll(numericRoomId);
 
-  const pollList = canReadHistory && polls.isSuccess ? polls.data : [];
+  const pollList = canInteract && polls.isSuccess ? polls.data : [];
   const currentIndex = Math.max(
     0,
     pollList.findIndex((p) => p.pollId === selectedPollId),
@@ -138,9 +140,10 @@ export const WatchingRoomContent = ({
   const previousStatus = useRef(status);
   const { refetch: refetchPolls, isError: pollsFailed } = polls;
   useEffect(() => {
-    if (previousStatus.current === 'SCHEDULED' && status === 'LIVE' && detail.isHost) {
-      if (pollsFailed) void refetchPolls();
-      if (chatHistoryError) void loadMore();
+    if (previousStatus.current === 'SCHEDULED' && status === 'LIVE') {
+      // 비공개방 참여 기록은 시작 시점에 저장되므로 대기 중 실패한 조회도 갱신한다.
+      if (!detail.isHost || pollsFailed) void refetchPolls();
+      if (detail.isHost && chatHistoryError) void loadMore();
     }
     previousStatus.current = status;
   }, [status, detail.isHost, pollsFailed, refetchPolls, chatHistoryError, loadMore]);
@@ -336,10 +339,11 @@ export const WatchingRoomContent = ({
           )}
           {/* 4. 투표 영역 */}
           <section className="mt-4 rounded-[16px] bg-[#17171C] p-5">
-            {isWaiting && !detail.isHost && <p>라이브 시작 후 투표에 참여할 수 있습니다.</p>}
-            {polls.isLoading && <p className="text-[#92929E]">투표 목록을 불러오는 중...</p>}
+            {canInteract && polls.isFetching && pollList.length === 0 && (
+              <p className="text-[#92929E]">투표 목록을 불러오는 중...</p>
+            )}
 
-            {polls.isError && (
+            {canInteract && !polls.isFetching && polls.isError && (
               <div role="alert" className="text-status-negative">
                 {getErrorMessage(polls.error)}
                 <button type="button" onClick={() => void refetchPolls()}>
@@ -348,7 +352,7 @@ export const WatchingRoomContent = ({
               </div>
             )}
 
-            {polls.isSuccess && pollList.length === 0 && (
+            {canInteract && polls.isSuccess && !polls.isFetching && polls.data.length === 0 && (
               <p className="text-[#92929E]">아직 생성된 투표가 없습니다.</p>
             )}
 
@@ -452,9 +456,7 @@ export const WatchingRoomContent = ({
                       <button
                         key={option.pollOptionId}
                         type="button"
-                        disabled={
-                          !canInteract || isVoteEnded || hasVoted || votePollMutation.isPending
-                        }
+                        disabled={!canVote || isVoteEnded || hasVoted || votePollMutation.isPending}
                         aria-pressed={option.isSelected}
                         onClick={() =>
                           votePollMutation.mutate({

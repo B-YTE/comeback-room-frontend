@@ -30,6 +30,7 @@ for (const width of [1440, 390])
     t.after(() => browser.close());
     const p = await browser.newPage({ viewport: { width, height: width === 390 ? 844 : 900 } });
     p.setDefaultTimeout(6500);
+    let badRequest = true;
     let popular = 10,
       loggedIn = true,
       calls = 0,
@@ -95,6 +96,41 @@ for (const width of [1440, 390])
         if (q.get('size') !== '9') errors.push('size');
         if (failList) return fail();
         const keyword = q.get('keyword');
+        if (keyword === 'bad' && badRequest) {
+          badRequest = false;
+          return fail(400);
+        }
+        // 서버의 네 가지 검색 필드에 대응하는 모의 응답
+        const fixtures = [
+          { ...room(2), title: 'aespa 컴백' },
+          { ...room(3), title: '첫 콘서트' },
+          { ...room(4), videoTitle: '긴 영상제목 예시' },
+          { ...room(5), host: { nickname: '방장닉네임' } },
+          { ...room(6), tags: ['KPOP'] },
+        ];
+        const match =
+          keyword &&
+          fixtures.find(
+            (item) =>
+              [item.title, item.videoTitle, item.roomId === 5 ? item.host.nickname : ''].some((v) =>
+                v.toLowerCase().includes(keyword.toLowerCase()),
+              ) || item.tags.some((tag) => tag.includes(keyword.replaceAll(' ', '').toUpperCase())),
+          );
+        if (match) {
+          return route.fulfill({
+            json: {
+              data: {
+                rooms: [match],
+                totalElements: 1,
+                page,
+                size: 9,
+                watchingNow: 4,
+                hasNext: false,
+                serverTime: match.serverTime,
+              },
+            },
+          });
+        }
         if (keyword === 'slow') await new Promise((resolve) => setTimeout(resolve, 850));
         const totalElements = keyword === 'none' ? 0 : keyword === 'many' ? 58 : 23;
         data = {
@@ -202,6 +238,55 @@ for (const width of [1440, 390])
     await text('Room 19').waitFor();
     await p.getByLabel('검색어', { exact: true }).click();
     await text('에스파').waitFor();
+    const input = p.getByLabel('검색어', { exact: true });
+    assert.equal(await input.inputValue(), '에스파');
+    await input.fill('  AeSpA  ');
+    await button('시청방 검색').click();
+    await text('aespa 컴백').waitFor();
+    assert.equal(params().get('keyword'), 'AeSpA');
+    assert.deepEqual(queries.at(-1), {
+      keyword: 'AeSpA',
+      page: '0',
+      size: '9',
+      sort: 'LATEST',
+      visibility: 'ALL',
+      status: 'ALL',
+    });
+    await p.reload();
+    await text('aespa 컴백').waitFor();
+    assert.equal(await input.inputValue(), 'AeSpA');
+    const repeated = p.waitForRequest(
+      (r) =>
+        new URL(r.url()).searchParams.get('keyword') === 'AeSpA' &&
+        r.url().includes('/api/v1/watching-rooms'),
+    );
+    await search('AeSpA');
+    await repeated;
+    await input.fill('콘서트');
+    await text('‘콘서트’ 검색').click();
+    await text('첫 콘서트').waitFor();
+    await p.goBack();
+    await text('aespa 컴백').waitFor();
+    assert.equal(await input.inputValue(), 'AeSpA');
+    await p.goForward();
+    await text('첫 콘서트').waitFor();
+    assert.equal(await input.inputValue(), '콘서트');
+    await input.fill('aes');
+    await text('AeSpA').click();
+    await text('aespa 컴백').waitFor();
+    for (const [term, result] of [
+      ['영상제목', '긴 영상제목 예시'],
+      ['방장닉', '방장닉네임'],
+      ['K Pop', 'Room 6'],
+    ]) {
+      await search(term);
+      await p.waitForURL((u) => u.searchParams.get('keyword') === term);
+      await text(result).waitFor();
+      assert.equal(queries.at(-1).keyword, term);
+    }
+    await search('bad');
+    await text('다시 시도').click();
+    await text('Room 1').waitFor();
     await search('none');
     await p.getByText(/에 대한 시청방이 없어요/).waitFor();
     assert.equal(await button('다음 페이지').count(), 0);
