@@ -1,8 +1,9 @@
 import { type SubmitEvent, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import googleLogoUrl from '@/assets/google-logo.png';
 import logoWordmarkUrl from '@/assets/logo-wordmark.svg';
+import { GOOGLE_LOGIN_URL } from '@/features/auth/googleCallback';
 import { login } from '@/features/auth/api/auth';
 import { AuthCard } from '@/features/auth/components/AuthCard';
 import { type Feedback, FormMessage } from '@/features/auth/components/FormMessage';
@@ -11,20 +12,32 @@ import { Button } from '@/shared/ui/Button';
 import { TextField } from '@/shared/ui/TextField';
 import { useAuthStore } from '@/stores/useAuthStore';
 
-const GOOGLE_LOGIN_URL = `${import.meta.env.VITE_API_BASE_URL}/api/v1/oauth2/authorization/google`;
+// 세션 복구가 성공했다면 GuestOnlyRoute가 홈으로 이동시켜 이 화면은 표시되지 않는다.
+function googleError(params: URLSearchParams) {
+  if (params.get('google') === 'success')
+    return '구글 로그인 정보를 불러오지 못했습니다. 다시 로그인해주세요.';
+  if (params.get('error') === 'email_already_registered')
+    return '이미 일반 계정으로 가입한 이메일입니다. 아이디와 비밀번호로 로그인해주세요.';
+  if (params.get('error') === 'google_login_failed')
+    return '구글 로그인이 취소되었거나 실패했습니다. 다시 시도해주세요.';
+}
 
 // Figma GUI > 1-1-1 로그인 (node 333:239)
 export const LoginForm = () => {
   const logoutUnauthorized = useAuthStore((state) => state.logoutUnauthorized);
   const navigate = useNavigate();
   const setAccessToken = useAuthStore((state) => state.setAccessToken);
+  const [params] = useSearchParams();
+  const message = googleError(params);
   const [feedback, setFeedback] = useState<Feedback | null>(
-    logoutUnauthorized
-      ? {
-          text: '인증이 유효하지 않아 서버 로그아웃을 확인하지 못했습니다. 다시 로그인해주세요.',
-          isError: true,
-        }
-      : null,
+    message
+      ? { text: message, isError: true }
+      : logoutUnauthorized
+        ? {
+            text: '인증이 유효하지 않아 서버 로그아웃을 확인하지 못했습니다. 다시 로그인해주세요.',
+            isError: true,
+          }
+        : null,
   );
   const [isPending, setIsPending] = useState(false);
 
