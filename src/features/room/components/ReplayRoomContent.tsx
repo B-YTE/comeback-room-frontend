@@ -218,7 +218,11 @@ export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
             <span className="max-sm:sr-only">공유하기</span>
           </button>
           {isShareOpen && (
-            <ReplayShareDialog detail={detail} onClose={() => setIsShareOpen(false)} />
+            <ReplayShareDialog
+              key={detail.roomId}
+              detail={detail}
+              onClose={() => setIsShareOpen(false)}
+            />
           )}
         </div>
       </header>
