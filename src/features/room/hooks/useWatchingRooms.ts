@@ -1,12 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  DEFAULT_WATCHING_ROOM_QUERY,
-  getWatchingRooms,
-  type WatchingRoomQuery,
-} from '@/features/room/api/watchingRooms';
+import { useSearchParams } from 'react-router-dom';
+import { readRoomList } from '../api/roomList';
+import { getWatchingRooms } from '../api/watchingRooms';
 
-export const useWatchingRooms = (query: WatchingRoomQuery = DEFAULT_WATCHING_ROOM_QUERY) =>
-  useQuery({
+export const useWatchingRooms = () => {
+  const [params] = useSearchParams();
+  const { query } = readRoomList(params);
+  return useQuery({
     queryKey: ['watching-rooms', query],
     queryFn: ({ signal }) => getWatchingRooms(query, signal),
+    retry: false,
   });
+};

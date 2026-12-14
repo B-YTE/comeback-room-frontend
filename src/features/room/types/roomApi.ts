@@ -61,7 +61,7 @@ export interface PopularRoomDto {
   videoTitle: string;
   videoThumbnailUrl: string;
   videoDurationSeconds: number;
-  host: { memberId: number; nickname: string; profileImageUrl: string | null };
+  host: { memberId: number; nickname: string | null; profileImageUrl: string | null };
   startAt: string;
   endAt: string;
   totalParticipants: number;
@@ -95,7 +95,7 @@ export interface WatchingRoomDto {
   videoTitle: string;
   videoThumbnailUrl: string;
   videoDurationSeconds: number;
-  host: { memberId: number; nickname: string; profileImageUrl: string | null };
+  host: { memberId: number; nickname: string | null; profileImageUrl: string | null };
   status: Exclude<RoomStatus, 'ENDED'>;
   startAt: string;
   endAt: string;

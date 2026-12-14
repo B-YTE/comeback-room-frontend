@@ -10,7 +10,7 @@ export const MainPage = () => {
   const isSearchResult = keyword.length > 0;
 
   return (
-    <main className="w-full pt-12 pb-24">
+    <main className="w-full max-sm:-mx-16 max-sm:w-screen max-sm:px-4 pt-12 pb-24">
       {!isSearchResult && (
         <>
           {/* 메인 소개 */}
@@ -29,7 +29,7 @@ export const MainPage = () => {
         </>
       )}
 
-      <WatchingRoomListSection keyword={keyword} />
+      <WatchingRoomListSection />
     </main>
   );
 };

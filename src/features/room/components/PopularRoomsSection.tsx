@@ -23,7 +23,7 @@ const PopularRoomCard = ({ room }: { room: PopularRoomDto }) => (
         />
       ) : (
         <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-engagement-solid typo-label-medium text-static-white">
-          {room.host.nickname.slice(0, 2)}
+          {room.host.nickname?.slice(0, 2) ?? '?'}
         </div>
       )}
 
@@ -32,7 +32,9 @@ const PopularRoomCard = ({ room }: { room: PopularRoomDto }) => (
         <div className="flex items-center gap-3">
           <strong className="truncate typo-label-large text-label-strong">{room.title}</strong>
           <span className="shrink-0 typo-caption text-label-assistive">방장</span>
-          <span className="shrink-0 typo-caption text-label-neutral">{room.host.nickname}</span>
+          <span className="shrink-0 typo-caption text-label-neutral">
+            {room.host.nickname ?? '알 수 없음'}
+          </span>
         </div>
 
         <p className="mt-1 truncate typo-caption text-label-assistive">{room.videoTitle}</p>
@@ -41,38 +43,42 @@ const PopularRoomCard = ({ room }: { room: PopularRoomDto }) => (
   </Link>
 );
 
-export const PopularRoomsSection = () => {
-  const { data: rooms, error, isPending } = usePopularRooms();
+export const PopularRoomsSection = ({ full = false }: { full?: boolean }) => {
+  const { data: rooms, error, isPending, refetch } = usePopularRooms();
 
+  const Heading = full ? 'h1' : 'h2';
   return (
     <section className="mb-16">
-      <div className="mb-8 flex items-center justify-between">
-        <h2 className="typo-heading-semibold-36 text-label-strong">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+        <Heading className="max-sm:typo-heading-bold-24 typo-heading-semibold-36 text-label-strong">
           이번 주 <span className="text-primary-normal">인기 영상</span>
-        </h2>
+        </Heading>
 
-        <button
-          type="button"
+        <Link
+          to={full ? '/' : '/popular'}
           className="flex items-center gap-2 typo-label-medium text-label-neutral hover:text-label-strong"
         >
-          전체 보기
+          {full ? '홈으로' : '전체 보기'}
           <span aria-hidden="true">›</span>
-        </button>
+        </Link>
       </div>
 
-      {rooms && rooms.length > 0 ? (
+      {error ? (
+        <p role="alert" className="py-16 text-center text-label-neutral">
+          {getErrorMessage(error)}{' '}
+          <button type="button" className="text-primary-normal" onClick={() => void refetch()}>
+            다시 시도
+          </button>
+        </p>
+      ) : rooms && rooms.length > 0 ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {rooms.slice(0, 3).map((room) => (
+          {rooms.slice(0, full ? 10 : 3).map((room) => (
             <PopularRoomCard key={room.roomId} room={room} />
           ))}
         </div>
       ) : (
         <p className="py-16 text-center typo-body-large text-label-assistive">
-          {isPending
-            ? '불러오는 중...'
-            : error
-              ? getErrorMessage(error)
-              : '아직 인기 시청방이 없어요.'}
+          {isPending ? '불러오는 중...' : '아직 인기 시청방이 없어요.'}
         </p>
       )}
     </section>
