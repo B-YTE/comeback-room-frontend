@@ -1,0 +1,29 @@
+.room-reaction {
+  pointer-events: none;
+  animation: room-rise 1.25s ease-out forwards;
+}
+@keyframes room-rise {
+  from {
+    bottom: 0;
+    transform: scale(0.8);
+  }
+  60% {
+    opacity: 1;
+  }
+  to {
+    bottom: 80%;
+    opacity: 0;
+    transform: scale(1.1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-reaction {
+    animation: room-fade 0.5s forwards;
+    bottom: 10%;
+  }
+  @keyframes room-fade {
+    to {
+      opacity: 0;
+    }
+  }
+}

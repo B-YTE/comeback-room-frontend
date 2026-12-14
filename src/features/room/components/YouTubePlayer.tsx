@@ -4,7 +4,8 @@ import { loadYouTube, type Player } from '../api/youtube';
 import type { RoomSnapshot } from '../types/roomEntry';
 
 type Props = { detail: RoomSnapshot } & (
-  { mode: 'LIVE' } | { mode: 'REPLAY'; seek: RefObject<((seconds: number) => void) | null> }
+  | { mode: 'LIVE'; overlay?: React.ReactNode }
+  | { mode: 'REPLAY'; seek: RefObject<((seconds: number) => void) | null> }
 );
 function playbackError(code: number) {
   switch (code) {
@@ -217,6 +218,7 @@ function Embed(props: Props & { id: string; retry: () => void }) {
         ) : (
           <div ref={container} className="h-full w-full" />
         )}
+        {live && !error && props.overlay}
       </div>
       {!error && (
         <p role="status" className="min-h-5 text-sm text-[#B9BAC1]">
