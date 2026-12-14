@@ -3,17 +3,16 @@ import { useNavigate } from 'react-router-dom';
 
 import {
   checkLoginIdAvailability,
-  checkNicknameAvailability,
   sendEmailCode,
   signUp,
   verifyEmailCode,
 } from '@/features/auth/api/auth';
+import { NicknameField, SignupAgreements } from './SignupFields';
 import { AuthCard } from '@/features/auth/components/AuthCard';
 import { type Feedback, FormMessage } from '@/features/auth/components/FormMessage';
 import { useResendCooldown } from '@/features/auth/hooks/useResendCooldown';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 import { Button } from '@/shared/ui/Button';
-import { IconCheck, IconChevronDown } from '@/shared/ui/icons';
 import { TextField } from '@/shared/ui/TextField';
 import { TextFieldButton } from '@/shared/ui/TextFieldButton';
 
@@ -21,14 +20,6 @@ import { TextFieldButton } from '@/shared/ui/TextFieldButton';
 const PASSWORD_PATTERN = '(?=.*[A-Za-z])(?=.*\\d).{8,}';
 // 노션 명세: 영문 소문자·숫자·밑줄 4~20자, 자동 변환 없이 형식 오류로 처리
 const LOGIN_ID_PATTERN = '[a-z0-9_]{4,20}';
-const NICKNAME_PATTERN = '[가-힣A-Za-z0-9]{2,10}';
-const NICKNAME_RULE = '닉네임은 2~10자이며, 한글·영문·숫자만 사용할 수 있습니다.';
-
-const AGREEMENTS = [
-  { name: 'termsAgreed', label: '[필수] 이용약관에 동의합니다.' },
-  { name: 'privacyAgreed', label: '[필수] 개인정보 처리방침에 동의합니다.' },
-];
-
 // Figma GUI > 회원가입 (node 333:269)
 export const SignupForm = () => {
   const navigate = useNavigate();
@@ -38,7 +29,6 @@ export const SignupForm = () => {
   const [emailFeedback, setEmailFeedback] = useState<Feedback | null>(null);
   const { secondsLeft, sendWithCooldown } = useResendCooldown();
   const [codeFeedback, setCodeFeedback] = useState<Feedback | null>(null);
-  const [nicknameFeedback, setNicknameFeedback] = useState<Feedback | null>(null);
   const [submitFeedback, setSubmitFeedback] = useState<Feedback | null>(null);
   const [isPending, setIsPending] = useState(false);
 
@@ -122,27 +112,6 @@ export const SignupForm = () => {
     }
   };
 
-  const handleCheckNickname = async (event: MouseEvent<HTMLButtonElement>) => {
-    // 형식이 틀리면 서버의 일반 오류 문구 대신 규칙을 입력창 아래에 보여 준다
-    const field = event.currentTarget.form?.elements.namedItem('nickname');
-    if (field instanceof HTMLInputElement && field.validity.patternMismatch) {
-      setNicknameFeedback({ text: NICKNAME_RULE, isError: true });
-      return;
-    }
-    const nicknameInput = getValidInput(event, 'nickname');
-    if (!nicknameInput) return;
-    try {
-      const { available } = await checkNicknameAvailability(nicknameInput.value);
-      setNicknameFeedback(
-        available
-          ? { text: '사용 가능한 닉네임입니다.', isError: false }
-          : { text: '이미 사용 중인 닉네임입니다.', isError: true },
-      );
-    } catch (error) {
-      setNicknameFeedback({ text: getErrorMessage(error), isError: true });
-    }
-  };
-
   return (
     <AuthCard>
       <div className="flex flex-col items-center gap-4">
@@ -213,25 +182,7 @@ export const SignupForm = () => {
             <FormMessage feedback={codeFeedback} />
           </div>
 
-          <div className="flex flex-col gap-4">
-            <label htmlFor="signup-nickname" className="typo-heading-h4 text-label-normal">
-              닉네임
-            </label>
-            <div className="flex gap-3.75">
-              <TextField
-                id="signup-nickname"
-                name="nickname"
-                autoComplete="nickname"
-                placeholder="닉네임을 입력해주세요"
-                pattern={NICKNAME_PATTERN}
-                title={NICKNAME_RULE}
-                required
-              />
-              <TextFieldButton onClick={handleCheckNickname}>중복 확인</TextFieldButton>
-            </div>
-            <FormMessage feedback={nicknameFeedback} />
-          </div>
-
+          <NicknameField />
           <div className="flex flex-col gap-4">
             <label htmlFor="signup-password" className="typo-heading-h4 text-label-normal">
               비밀번호
@@ -274,26 +225,7 @@ export const SignupForm = () => {
             )}
           </div>
 
-          <div className="flex flex-col gap-3">
-            {AGREEMENTS.map(({ name, label }) => (
-              <div key={name} className="flex items-center justify-between">
-                <label className="flex items-center gap-4 typo-title-20-regular text-label-neutral">
-                  <span className="relative size-6 shrink-0">
-                    <input
-                      type="checkbox"
-                      name={name}
-                      required
-                      className="peer block size-6 appearance-none rounded-small border border-label-neutral checked:border-primary-normal checked:bg-primary-normal"
-                    />
-                    <IconCheck className="pointer-events-none absolute inset-0 hidden size-6 text-label-strong peer-checked:block" />
-                  </span>
-                  {label}
-                </label>
-                {/* shortcut: 약관 본문이 아직 없어 펼치기 동작 없이 아이콘만 표시, 본문이 나오면 펼침 연결 */}
-                <IconChevronDown className="text-label-neutral" />
-              </div>
-            ))}
-          </div>
+          <SignupAgreements />
         </div>
 
         <div className="flex flex-col gap-4">

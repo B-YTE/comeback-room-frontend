@@ -3,10 +3,13 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 
+import { captureGoogleSignup, clearGoogleSignup } from '@/features/auth/googleCallback';
 import App from './App';
 import './index.css';
 import { refreshAccessToken } from '@/features/auth/api/auth';
 import { useAuthStore } from '@/stores/useAuthStore';
+
+captureGoogleSignup();
 
 const queryClient = new QueryClient();
 
@@ -26,7 +29,11 @@ async function enableMocking() {
 async function restoreSession() {
   localStorage.removeItem('accessToken'); // 이전 방식으로 저장된 토큰 정리
   try {
-    useAuthStore.getState().setAccessToken(await refreshAccessToken());
+    const token = await refreshAccessToken();
+    if (token) {
+      clearGoogleSignup();
+      useAuthStore.getState().setAccessToken(token);
+    }
   } catch {
     // 401 등은 비로그인 상태로 두면 된다
   }

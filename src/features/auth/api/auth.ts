@@ -91,3 +91,22 @@ export const logout = async () => {
     throw new Error('로그아웃 결과를 확인할 수 없습니다.');
   }
 };
+
+interface GoogleSignUpRequest {
+  signupToken: string;
+  nickname: string;
+  termsAgreed: boolean;
+  privacyAgreed: boolean;
+}
+
+export const googleSignUp = async (body: GoogleSignUpRequest) => {
+  const { data } = await api.post<ApiResponse<{ accessToken: string }>>(
+    '/api/v1/auth/google/sign-up',
+    body,
+    { timeout: 10000 },
+  );
+  if (data.code !== 'MEMBER_CREATED' || !data.data?.accessToken) {
+    throw new Error('Invalid Google signup response');
+  }
+  return data.data.accessToken;
+};
