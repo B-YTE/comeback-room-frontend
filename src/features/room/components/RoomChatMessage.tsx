@@ -19,10 +19,12 @@ export function RoomChatMessage({
         <img
           src={message.sender.profileImageUrl}
           alt=""
-          className="h-9 w-9 shrink-0 rounded-full object-cover"
+          className={`shrink-0 rounded-full object-cover ${onSeek ? 'size-10' : 'size-9'}`}
         />
       ) : (
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#32323B] text-sm text-white">
+        <div
+          className={`flex shrink-0 items-center justify-center rounded-full text-white ${onSeek ? 'size-10 bg-purple-500 typo-title-18-regular' : 'size-9 bg-[#32323B] text-sm'}`}
+        >
           {(message.sender.nickname ?? '?').slice(0, 1)}
         </div>
       )}
@@ -30,7 +32,12 @@ export function RoomChatMessage({
       <div className="min-w-0 flex-1">
         {/* 닉네임 및 채팅 시간 */}
         <div className="mb-2 flex flex-wrap items-center gap-2">
-          <span className="text-sm font-semibold text-white">
+          <span
+            className={
+              onSeek ? 'typo-title-20-regular text-purple-300' : 'text-sm font-semibold text-white'
+            }
+          >
+            {onSeek && '@'}
             {message.sender.nickname ?? '알 수 없는 사용자'}
           </span>
 
@@ -44,7 +51,7 @@ export function RoomChatMessage({
             time != null &&
             (onSeek ? (
               <button
-                className="text-xs text-[#AC91FF] underline"
+                className="ml-auto text-xs text-purple-300 underline"
                 aria-label={chatTime + '로 이동'}
                 onClick={() => onSeek(time)}
               >
@@ -56,7 +63,11 @@ export function RoomChatMessage({
         </div>
 
         {/* 실제 채팅 내용 */}
-        <p className="text-sm break-words whitespace-pre-wrap text-[#E4E4EA]">{message.content}</p>
+        <p
+          className={`break-words whitespace-pre-wrap ${onSeek ? 'typo-heading-regular text-label-normal' : 'text-sm text-[#E4E4EA]'}`}
+        >
+          {message.content}
+        </p>
       </div>
     </div>
   );
