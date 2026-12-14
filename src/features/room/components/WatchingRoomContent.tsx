@@ -52,10 +52,17 @@ const Countdown = ({ expires }: { expires: number }) => {
 export const WatchingRoomContent = ({
   session,
   onRetry,
+  replay,
   onCodeRequired,
 }: {
   session: JoinedRoom;
   onRetry: () => void;
+  replay: {
+    onReplay: () => void;
+    isPending: boolean;
+    error: string;
+    onDismiss: () => void;
+  };
   onCodeRequired: () => void;
 }) => {
   const { detail, entry } = session;
@@ -170,7 +177,13 @@ export const WatchingRoomContent = ({
         </Button>
         {status === 'ENDED' && !isEndedDialogDismissed && (
           <RoomEndedDialog
-            onClose={() => setIsEndedDialogDismissed(true)}
+            onReplay={replay.onReplay}
+            isPending={replay.isPending}
+            error={replay.error}
+            onClose={() => {
+              replay.onDismiss();
+              setIsEndedDialogDismissed(true);
+            }}
             onLeave={() => navigate('/')}
           />
         )}

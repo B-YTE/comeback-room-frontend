@@ -31,6 +31,12 @@ export const RoomEntryContent = ({ roomId }: { roomId: string }) => {
       <WatchingRoomContent
         session={session}
         onRetry={open}
+        replay={{
+          onReplay: () => entry.checkRoom({ id: roomId, source: 'backend' }, 'replay'),
+          isPending: entry.isPending,
+          error: entry.error,
+          onDismiss: entry.handleClose,
+        }}
         onCodeRequired={() => entry.requestCode({ id: roomId, source: 'backend' }, session.detail)}
       />
     );

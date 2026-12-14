@@ -5,6 +5,7 @@ import { isAxiosError } from 'axios';
 import { useNavigate } from 'react-router-dom';
 import {
   roomDetailOptions,
+  getRoomDetail,
   getSubscription,
   joinRoom,
   subscribeRoom,
@@ -98,14 +99,22 @@ export const useRoomEntry = () => {
       state: { fromList: true },
     });
   };
-  const checkRoom = (room: RoomEntryTarget) =>
+  const checkRoom = (room: RoomEntryTarget, mode: 'enter' | 'replay' = 'enter') =>
     run(async (current) => {
-      setSession(null);
-      const detail = await client.fetchQuery(roomDetailOptions(room, sessionId));
+      if (mode === 'enter') setSession(null);
+      // 종료 직전 진행 중이던 LIVE 조회와 분리해 클릭 이후의 상태를 확인한다.
+      const detail =
+        mode === 'replay'
+          ? await getRoomDetail(room)
+          : await client.fetchQuery(roomDetailOptions(room, sessionId));
       if (!current()) return;
       if (detail.status === 'ENDED') {
         if (room.source === 'backend') setSession({ kind: 'replay', detail });
         else setError('개발용 예시 방은 실제 다시보기에 연결되지 않습니다.');
+        return;
+      }
+      if (mode === 'replay') {
+        setError('다시보기 준비 중입니다. 잠시 후 다시 시도해 주세요.');
         return;
       }
       if (!detail.joinable) {
