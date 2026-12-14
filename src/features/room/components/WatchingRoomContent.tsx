@@ -307,7 +307,7 @@ export const WatchingRoomContent = ({
                 <img
                   src={detail.videoThumbnailUrl}
                   alt={detail.videoTitle}
-                  className="h-full w-full scale-110 object-cover blur-md"
+                  className="h-full w-full scale-110 object-cover blur-sm"
                 />
               )}
               <div className="absolute inset-0 grid place-items-center bg-black/55 font-semibold text-white">
