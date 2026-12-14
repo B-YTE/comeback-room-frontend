@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { useRef, useState } from 'react';
 import { getProfileErrorMessage } from '@/features/mypage/api/profile';
 import { useProfile } from '@/features/mypage/hooks/useProfile';
@@ -36,9 +37,21 @@ export const MyPageContent = () => {
   return <MyPageSession key={sessionId} />;
 };
 
+const withdrawalMessage = (error: unknown) => {
+  if (!isAxiosError(error))
+    return '회원 탈퇴 결과를 확인할 수 없습니다. 잠시 후 다시 확인해주세요.';
+  const status = error.response?.status;
+  if (!status) return '네트워크 문제로 탈퇴 결과를 확인할 수 없습니다. 연결 상태를 확인해주세요.';
+  if (status === 401) return '로그인이 만료되었거나 유효하지 않습니다. 다시 로그인해주세요.';
+  if (status === 404) return '회원 탈퇴 서비스를 찾을 수 없습니다. 잠시 후 다시 시도해주세요.';
+  if (status >= 500)
+    return '서버 오류로 탈퇴 결과를 확인할 수 없습니다. 잠시 후 다시 시도해주세요.';
+  return '회원 탈퇴 요청에 실패했습니다. 잠시 후 다시 시도해주세요.';
+};
+
 const MyPageSession = () => {
   const [failedImage, setFailedImage] = useState<string | null>(null);
-  const { logout, isPending, error } = useLogout('mypage');
+  const { logout, withdraw, isPending, error } = useLogout('mypage');
   const { profile, nickname, image } = useProfile(isPending);
   const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
@@ -61,6 +74,15 @@ const MyPageSession = () => {
     );
   };
   const [isWithdrawalOpen, setIsWithdrawalOpen] = useState(false);
+  const [withdrawalError, setWithdrawalError] = useState('');
+  const handleWithdrawal = async () => {
+    setWithdrawalError('');
+    try {
+      await withdraw();
+    } catch (error) {
+      setWithdrawalError(withdrawalMessage(error));
+    }
+  };
 
   return (
     <div className="mx-auto mt-17.5 mb-17 flex w-full max-w-235 flex-col gap-16">
@@ -198,7 +220,7 @@ const MyPageSession = () => {
               aria-busy={isPending}
               className="disabled:bg-primary-normal disabled:text-label-strong"
             >
-              {isPending ? '로그아웃 중…' : '로그아웃'}
+              {isPending && !isWithdrawalOpen ? '로그아웃 중…' : '로그아웃'}
             </Button>
             {error && (
               <p role="alert" className="text-center typo-body-medium text-status-negative">
@@ -206,7 +228,11 @@ const MyPageSession = () => {
               </p>
             )}
             <Button
-              onClick={() => setIsWithdrawalOpen(true)}
+              disabled={isPending}
+              onClick={() => {
+                setWithdrawalError('');
+                setIsWithdrawalOpen(true);
+              }}
               variant="secondary"
               className="disabled:bg-background-elevated disabled:text-label-normal"
             >
@@ -238,12 +264,16 @@ const MyPageSession = () => {
         <ConfirmDialog
           title="정말로 탈퇴하시겠어요?"
           description="탈퇴한 계정은 다시 복구할 수 없습니다."
-          confirmLabel="탈퇴하기"
+          confirmLabel={isPending ? '탈퇴 처리 중…' : '탈퇴하기'}
+          isPending={isPending}
+          onConfirm={handleWithdrawal}
           onClose={() => setIsWithdrawalOpen(false)}
         >
-          <p role="status" className="text-center typo-body-medium text-label-neutral">
-            회원 탈퇴 기능은 아직 연동되지 않았습니다.
-          </p>
+          {withdrawalError && (
+            <p role="alert" className="text-center typo-body-medium text-status-negative">
+              {withdrawalError}
+            </p>
+          )}
         </ConfirmDialog>
       )}
     </div>

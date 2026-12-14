@@ -110,3 +110,17 @@ export const googleSignUp = async (body: GoogleSignUpRequest) => {
   }
   return data.data.accessToken;
 };
+
+export const withdrawMember = async () => {
+  const { status, data } = await api.delete<ApiResponse<null>>('/api/v1/members/me', {
+    timeout: 10000,
+  });
+  if (
+    status !== 200 ||
+    data?.status !== 200 ||
+    data.code !== 'MEMBER_DELETED' ||
+    data.data !== null
+  ) {
+    throw new Error('회원 탈퇴 결과를 확인할 수 없습니다.');
+  }
+};

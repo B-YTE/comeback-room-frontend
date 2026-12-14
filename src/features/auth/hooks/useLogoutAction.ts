@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useNavigate } from 'react-router-dom';
 
-import { logout as requestLogout } from '@/features/auth/api/auth';
+import { logout as requestLogout, withdrawMember } from '@/features/auth/api/auth';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 import type { LogoutSource } from '@/shared/hooks/useLogout';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -17,9 +17,10 @@ const USER_QUERIES = [
   'room-detail',
   'room-report',
   'polls',
+  'replay-polls',
 ];
 
-// AppLayout에서 한 번만 생성해 두 버튼이 진행 상태와 클릭 잠금을 공유한다.
+// AppLayout에서 한 번만 생성해 로그아웃과 회원 탈퇴가 진행 상태와 클릭 잠금을 공유한다.
 export const useLogoutAction = () => {
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -34,8 +35,8 @@ export const useLogoutAction = () => {
   const [isPending, setIsPending] = useState(false);
   const [error, setError] = useState<{ source: LogoutSource; message: string } | null>(null);
 
-  const logout = async (source: LogoutSource) => {
-    const { accessToken } = useAuthStore.getState();
+  const endSession = async (source: LogoutSource | 'withdrawal') => {
+    const { accessToken, sessionId } = useAuthStore.getState();
     if (busy.current || !accessToken) return;
     busy.current = true;
     setIsPending(true);
@@ -44,8 +45,12 @@ export const useLogoutAction = () => {
     let unauthorized = false;
     try {
       try {
-        await requestLogout();
+        if (source === 'withdrawal') await withdrawMember();
+        else await requestLogout();
       } catch (err) {
+        if (useAuthStore.getState().sessionId !== sessionId) return;
+        // 탈퇴는 401을 포함한 모든 실패를 팝업에서 처리한다.
+        if (source === 'withdrawal') throw err;
         const status = isAxiosError(err) ? err.response?.status : undefined;
         if (status !== 401) {
           const message =
@@ -59,14 +64,14 @@ export const useLogoutAction = () => {
         unauthorized = true;
       }
       // 로그아웃 실패 시에는 진행 중인 시청방을 유지한다.
-      if (useAuthStore.getState().accessToken === accessToken) {
-        await beforeSessionClear.current?.();
+      if (useAuthStore.getState().sessionId === sessionId) {
+        await beforeSessionClear.current?.().catch(() => undefined);
       }
     } finally {
       busy.current = false;
       setIsPending(false);
     }
-    if (useAuthStore.getState().accessToken !== accessToken) return;
+    if (useAuthStore.getState().sessionId !== sessionId) return;
 
     useAuthStore.getState().setAccessToken(null, unauthorized);
     // removeQueries는 진행 중인 조회도 취소한다. 공용 인기 시청방은 유지한다.
@@ -78,5 +83,11 @@ export const useLogoutAction = () => {
     navigate('/login', { replace: true });
   };
 
-  return { registerBeforeSessionClear, logout, isPending, error };
+  return {
+    registerBeforeSessionClear,
+    logout: (source: LogoutSource) => endSession(source),
+    withdraw: () => endSession('withdrawal'),
+    isPending,
+    error,
+  };
 };

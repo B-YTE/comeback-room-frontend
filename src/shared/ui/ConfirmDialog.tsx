@@ -22,13 +22,19 @@ export const ConfirmDialog = ({
   children,
   isPending = false,
 }: ConfirmDialogProps) => (
-  <Dialog title={title} description={description} onClose={onClose}>
+  <Dialog
+    title={title}
+    description={description}
+    onClose={() => {
+      if (!isPending) onClose();
+    }}
+  >
     {children}
     <div className="grid grid-cols-2 gap-4.5">
-      <Button variant="secondary" data-dialog-autofocus onClick={onClose}>
+      <Button variant="secondary" disabled={isPending} data-dialog-autofocus onClick={onClose}>
         취소
       </Button>
-      <Button disabled={!onConfirm || isPending} onClick={onConfirm}>
+      <Button aria-busy={isPending} disabled={!onConfirm || isPending} onClick={onConfirm}>
         {confirmLabel}
       </Button>
     </div>
