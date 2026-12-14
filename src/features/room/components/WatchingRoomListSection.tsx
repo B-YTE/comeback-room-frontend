@@ -1,14 +1,13 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 
+import { Pagination } from '@/shared/ui/Pagination';
+import { readRoomList, listParams, SORT_PARAMS, VISIBILITY_PARAMS } from '../api/roomList';
 import filterIcon from '@/assets/home/filter.svg';
 import type { WatchingRoomQuery } from '@/features/room/api/watchingRooms';
 import { roomTime } from '@/features/room/api/roomMapping';
 import { PrivateRoomEntryDialog } from '@/features/room/components/PrivateRoomEntryDialog';
-import {
-  RoomFilterDialog,
-  type RoomFilterOptions,
-} from '@/features/room/components/RoomFilterDialog';
+import { RoomFilterDialog } from '@/features/room/components/RoomFilterDialog';
 import { RoomSearchEmpty } from '@/features/room/components/RoomSearchEmpty';
 import { useWatchingRooms } from '@/features/room/hooks/useWatchingRooms';
 import type { WatchingRoomDto } from '@/features/room/types/roomApi';
@@ -19,10 +18,6 @@ const STATUS_TABS: { label: string; value: WatchingRoomQuery['status'] }[] = [
   { label: '진행 중', value: 'LIVE' },
   { label: '진행 예정', value: 'SCHEDULED' },
 ];
-
-// 필터 팝업의 선택값을 명세의 요청 값으로 바꾼다
-const SORT_PARAMS = { latest: 'LATEST', participants: 'PARTICIPANT', startTime: 'START' } as const;
-const VISIBILITY_PARAMS = { all: 'ALL', public: 'PUBLIC', private: 'PRIVATE' } as const;
 
 // 진행 중인 방은 서버 시각 기준으로 영상이 얼마나 재생됐는지 보여 준다
 const getProgress = (room: WatchingRoomDto, serverTime: string) => {
@@ -67,10 +62,12 @@ const WatchingRoomCard = ({ room, serverTime }: { room: WatchingRoomDto; serverT
             />
           ) : (
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-engagement-solid typo-caption text-static-white">
-              {room.host.nickname.slice(0, 1)}
+              {room.host.nickname?.slice(0, 1) ?? '?'}
             </span>
           )}
-          <span className="truncate typo-caption text-label-neutral">{room.host.nickname}</span>
+          <span className="truncate typo-caption text-label-neutral">
+            {room.host.nickname ?? '알 수 없음'}
+          </span>
         </div>
 
         <span className="shrink-0 typo-caption text-label-assistive">
@@ -81,41 +78,39 @@ const WatchingRoomCard = ({ room, serverTime }: { room: WatchingRoomDto; serverT
   </Link>
 );
 
-interface WatchingRoomListSectionProps {
-  keyword: string;
-}
-
-export const WatchingRoomListSection = ({ keyword }: WatchingRoomListSectionProps) => {
-  const [status, setStatus] = useState<WatchingRoomQuery['status']>('ALL');
+export const WatchingRoomListSection = () => {
+  const [params, setParams] = useSearchParams();
+  const {
+    page,
+    filters: roomFilters,
+    query: { status, keyword },
+  } = readRoomList(params);
+  const section = useRef<HTMLElement>(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
   const [isPrivateRoomOpen, setIsPrivateRoomOpen] = useState(false);
-  const [roomFilters, setRoomFilters] = useState<RoomFilterOptions>({
-    sort: 'latest',
-    visibility: 'all',
-  });
-
-  const { data, error, isPending } = useWatchingRooms({
-    sort: SORT_PARAMS[roomFilters.sort],
-    status,
-    visibility: VISIBILITY_PARAMS[roomFilters.visibility],
-    keyword,
-  });
-  const rooms = data?.rooms ?? [];
+  const { data, error, isPending, isFetching, refetch } = useWatchingRooms();
+  const last = Math.max(1, data?.pageCount ?? 1);
+  if (params.has('page') && params.get('page') !== String(page))
+    return <Navigate replace to={{ search: listParams(params, page).toString() }} />;
+  if (data && !error && !isFetching && page > last)
+    return <Navigate replace to={{ search: listParams(params, last).toString() }} />;
 
   return (
-    <section>
+    <section ref={section} className="scroll-mt-6 min-h-screen">
       <h2 className="mb-6 typo-heading-semibold-36 text-label-strong">
-        시청방 목록 <span className="ml-2 text-primary-normal">{data?.totalElements ?? 0}</span>
+        시청방 목록{' '}
+        <span className="ml-2 text-primary-normal">{error ? null : data?.totalElements}</span>
       </h2>
 
       <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {STATUS_TABS.map((item) => (
             <button
               key={item.value}
               type="button"
-              onClick={() => setStatus(item.value)}
-              className={`rounded-full px-6 py-3.5 text-[16px] font-medium transition-colors ${
+              aria-pressed={status === item.value}
+              onClick={() => setParams(listParams(params, 1, { status: item.value }))}
+              className={`rounded-full px-6 max-sm:px-4 py-3.5 text-[16px] font-medium transition-colors ${
                 status === item.value
                   ? 'bg-static-white text-static-black'
                   : 'bg-background-subtle text-label-neutral hover:bg-background-interactive'
@@ -136,25 +131,46 @@ export const WatchingRoomListSection = ({ keyword }: WatchingRoomListSectionProp
         </button>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {data &&
-          rooms.map((room) => (
-            <WatchingRoomCard key={room.roomId} room={room} serverTime={data.serverTime} />
-          ))}
-      </div>
-
-      {rooms.length === 0 &&
-        (data && keyword ? (
+      {error ? (
+        <p role="alert" className="py-16 text-center text-label-neutral">
+          {getErrorMessage(error)}{' '}
+          <button type="button" className="text-primary-normal" onClick={() => void refetch()}>
+            다시 시도
+          </button>
+        </p>
+      ) : isPending || page > last ? (
+        <p role="status" className="py-16 text-center text-label-assistive">
+          불러오는 중...
+        </p>
+      ) : data.totalElements === 0 ? (
+        keyword ? (
           <RoomSearchEmpty keyword={keyword} />
         ) : (
           <p className="py-16 text-center typo-body-large text-label-assistive">
-            {isPending
-              ? '불러오는 중...'
-              : error
-                ? getErrorMessage(error)
-                : '해당하는 시청방이 없어요.'}
+            해당하는 시청방이 없어요.
           </p>
-        ))}
+        )
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {data.rooms.map((room) => (
+              <WatchingRoomCard key={room.roomId} room={room} serverTime={data.serverTime} />
+            ))}
+          </div>
+          {data.pageCount > 1 && (
+            <div className="mt-10">
+              <Pagination
+                page={page}
+                pageCount={data.pageCount}
+                onPageChange={(next) => {
+                  setParams(listParams(params, next));
+                  section.current?.scrollIntoView({ behavior: 'smooth' });
+                }}
+              />
+            </div>
+          )}
+        </>
+      )}
 
       {/* 시청방 필터 팝업 */}
       {isFilterOpen && (
@@ -162,7 +178,12 @@ export const WatchingRoomListSection = ({ keyword }: WatchingRoomListSectionProp
           initialFilters={roomFilters}
           onClose={() => setIsFilterOpen(false)}
           onApply={(newFilters) => {
-            setRoomFilters(newFilters);
+            setParams(
+              listParams(params, 1, {
+                sort: SORT_PARAMS[newFilters.sort],
+                visibility: VISIBILITY_PARAMS[newFilters.visibility],
+              }),
+            );
             setIsFilterOpen(false);
 
             if (newFilters.visibility === 'private') {

@@ -11,6 +11,7 @@ import { FindPasswordPage } from '@/pages/FindPasswordPage';
 import { HomePage } from '@/pages/HomePage';
 import { LoginPage } from '@/pages/LoginPage';
 import { MyPage } from '@/pages/MyPage';
+import { PopularPage } from '@/pages/PopularPage';
 import { ResetPasswordPage } from '@/pages/ResetPasswordPage';
 import { SignupPage } from '@/pages/SignupPage';
 import { ViewingListPage } from '@/pages/ViewingListPage';
@@ -27,6 +28,7 @@ const App = () => {
     <Routes>
       <Route element={<AppLayout />}>
         <Route index element={<HomePage />} />
+        <Route path="popular" element={<PopularPage />} />
         <Route path="mypage" element={<MyPageRoute />}>
           <Route index element={<MyPage />} />
           <Route path="viewing-list" element={<ViewingListPage />} />

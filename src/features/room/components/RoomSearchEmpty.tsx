@@ -9,7 +9,7 @@ interface RoomSearchEmptyProps {
 export const RoomSearchEmpty = ({ keyword }: RoomSearchEmptyProps) => {
   return (
     <div className="flex flex-col items-center pt-56 pb-24">
-      <h3 className="typo-heading-semibold-36 text-label-strong">
+      <h3 className="max-w-full wrap-anywhere typo-heading-semibold-36 text-label-strong">
         '{keyword}'에 대한 시청방이 없어요.
       </h3>
 

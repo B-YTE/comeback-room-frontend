@@ -1,6 +1,6 @@
 import { useWatchingRooms } from '@/features/room/hooks/useWatchingRooms';
 
-// 기본 조건 목록과 같은 요청이라 시청방 목록 섹션과 캐시를 함께 쓴다
+// 현재 URL의 목록과 같은 요청이라 시청방 목록 섹션과 캐시를 함께 쓴다
 export const WatchingNowCount = () => {
   const { data } = useWatchingRooms();
   if (!data) return null;
