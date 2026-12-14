@@ -38,7 +38,9 @@ export const MyPageContent = () => {
 
 const MyPageSession = () => {
   const [failedImage, setFailedImage] = useState<string | null>(null);
-  const { profile, nickname } = useProfile();
+  const { logout, isPending, error } = useLogout('mypage');
+  const { profile, nickname, image } = useProfile(isPending);
+  const input = useRef<HTMLInputElement>(null);
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? profile.data?.nickname ?? '';
   const valid = /^[가-힣a-zA-Z0-9]{2,10}$/.test(value);
@@ -59,7 +61,6 @@ const MyPageSession = () => {
     );
   };
   const [isWithdrawalOpen, setIsWithdrawalOpen] = useState(false);
-  const { logout, isPending, error } = useLogout('mypage');
 
   return (
     <div className="mx-auto mt-17.5 mb-17 flex w-full max-w-235 flex-col gap-16">
@@ -112,12 +113,25 @@ const MyPageSession = () => {
                   <IconMyStroke className="size-20 text-label-neutral" aria-hidden="true" />
                 )}
               </div>
+              <input
+                ref={input}
+                type="file"
+                hidden
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(event) => {
+                  const file = event.currentTarget.files?.[0];
+                  event.currentTarget.value = '';
+                  if (file) void image.upload(file);
+                }}
+              />
               <button
                 type="button"
-                disabled
-                aria-label="프로필 이미지 변경 (준비 중)"
-                aria-describedby="mypage-notice"
-                className="absolute right-1 bottom-0"
+                disabled={!profile.data || image.pending || isPending}
+                onClick={() => input.current?.click()}
+                aria-busy={image.pending}
+                aria-label="프로필 이미지 변경"
+                aria-describedby="image-notice"
+                className="absolute right-1 bottom-0 disabled:opacity-50"
               >
                 <img src={editUrl} alt="" />
               </button>
@@ -153,6 +167,21 @@ const MyPageSession = () => {
               </p>
             </div>
           </div>
+          <p
+            id="image-notice"
+            role="status"
+            className="text-center typo-body-medium text-label-neutral empty:hidden"
+          >
+            {image.pending ? '프로필 이미지를 업로드하고 있습니다.' : image.message}
+            {!image.pending && failedImage && failedImage === profile.data?.profileImageUrl && (
+              <span className="block">
+                프로필 이미지를 불러오지 못했습니다.{' '}
+                <button type="button" className="underline" onClick={() => setFailedImage(null)}>
+                  다시 불러오기
+                </button>
+              </span>
+            )}
+          </p>
         </section>
 
         <section className={cn(SECTION_CLASS_NAME, 'pb-12')} aria-labelledby="account-title">
