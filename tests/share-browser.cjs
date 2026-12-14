@@ -5,6 +5,9 @@ const assert = require('node:assert/strict');
 const { test } = require('node:test');
 const origin = process.env.TEST_ORIGIN ?? 'http://127.0.0.1:5338';
 
+// 설정 서버에서 VITE_KAKAO_JAVASCRIPT_KEY=mock-test VITE_PUBLIC_SITE_URL=https://comebackroom.vercel.app
+// TEST_ORIGIN=http://127.0.0.1:5339 TEST_KAKAO=1 node tests/share-browser.cjs
+const configured = process.env.TEST_KAKAO === '1';
 for (const width of [1440, 390])
   test('다시보기 공유 ' + width, async (t) => {
     const browser = await chromium.launch({ channel: 'chrome' });
@@ -65,6 +68,30 @@ for (const width of [1440, 390])
       });
       Object.defineProperty(navigator, 'share', { configurable: true, value: undefined });
     });
+    let loads = 0;
+    await page.route('https://t1.kakaocdn.net/kakao_js_sdk/**', (route) => {
+      loads++;
+      return route.abort();
+    });
+    if (configured)
+      await page.addInitScript(() => {
+        if (location.search.includes('load-error')) return;
+        window.initKeys = [];
+        window.Kakao = {
+          isInitialized: () => window.initKeys.length > 0,
+          init(key) {
+            if (location.search.includes('init-error')) throw new Error('init');
+            window.initKeys.push(key);
+          },
+          Share: {
+            sendDefault(message) {
+              window.kakaoMessage = message;
+              window.activeClick = navigator.userActivation.isActive;
+              if (window.problem) throw new DOMException('failed', window.problem);
+            },
+          },
+        };
+      });
     const button = (name) => page.getByRole('button', { name, exact: true });
     const dialog = page.getByRole('dialog', { name: '공유하기' });
     const open = async () => {
@@ -73,11 +100,48 @@ for (const width of [1440, 390])
     };
     const copy = button('링크 복사'),
       share = button('기기로 공유하기');
+    const kakao = button('카카오톡으로 공유하기');
+    if (configured) {
+      for (const failure of ['load-error', 'init-error']) {
+        await page.goto(origin + '/rooms/17?' + failure);
+        await open();
+        await dialog.getByText(/준비하지 못했습니다/).waitFor();
+        assert(await kakao.isDisabled());
+        await copy.click();
+        await dialog.getByText('링크가 복사되었습니다.').waitFor();
+      }
+      assert.equal(loads, 1);
+    }
     for (const id of [17, 842]) {
       const url = origin + '/rooms/' + id;
       await page.goto(url + '?source=list#video');
       await open();
       await dialog.getByText(url, { exact: true }).waitFor();
+      if (configured) {
+        await kakao.click();
+        const target = 'https://comebackroom.vercel.app/rooms/' + id;
+        const link = { webUrl: target, mobileWebUrl: target };
+        assert.deepEqual(await page.evaluate(() => window.kakaoMessage), {
+          objectType: 'text',
+          text: '시청방 ' + id + '\nCOMEBACK ROOM에서 함께 시청하고 이야기해요!',
+          link,
+          buttons: [{ title: '시청방 보러 가기', link }],
+        });
+        assert(await page.evaluate(() => window.activeClick));
+        await dialog.getByText(/도메인 오류/).waitFor();
+        for (const problem of ['NotAllowedError', 'DomainError', 'AbortError']) {
+          await page.evaluate((value) => {
+            window.problem = value;
+          }, problem);
+          await kakao.click();
+          if (problem === 'AbortError')
+            assert.equal(await dialog.locator('[role=status]').textContent(), '');
+          else await dialog.getByText(/공유창을 열지 못했습니다/).waitFor();
+        }
+      } else {
+        assert.equal(await kakao.count(), 0);
+        assert.equal(loads, 0);
+      }
       assert.equal(await share.count(), 0);
       await copy.click();
       await dialog.getByText('링크가 복사되었습니다.').waitFor();
@@ -99,6 +163,7 @@ for (const width of [1440, 390])
       });
       await open();
       assert.equal(await dialog.locator('[role=status]').textContent(), '');
+      if (configured) assert.deepEqual(await page.evaluate(() => window.initKeys), ['mock-test']);
       await share.click();
       assert.deepEqual(await page.evaluate(() => window.shared), { title: '시청방 ' + id, url });
       await page.evaluate(() => {
