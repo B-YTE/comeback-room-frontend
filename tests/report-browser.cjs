@@ -35,6 +35,7 @@ for (const width of [1440, 390])
     page.setDefaultTimeout(10000);
     const errors = [],
       requests = [];
+    const slowRequest = Promise.withResolvers();
     let other = false,
       mode = 'GENERATING';
     const exact = (text) => page.getByText(text, { exact: true }).first();
@@ -122,7 +123,10 @@ for (const width of [1440, 390])
             errors.push('인증 헤더');
           if (typeof mode === 'number')
             return route.fulfill({ status: mode, json: { message: 'error' } });
-          if (mode === 'slow') await new Promise((resolve) => setTimeout(resolve, 800));
+          if (mode === 'slow') {
+            slowRequest.resolve();
+            await new Promise((resolve) => setTimeout(resolve, 800));
+          }
           data =
             mode === 'GENERATING'
               ? { roomId, reportStatus: mode }
@@ -151,6 +155,13 @@ for (const width of [1440, 390])
                 question: 'Poll',
                 totalVoteCount: 1,
                 pollOptions: [{ pollOptionId: 1, content: 'yes', voteCount: 1 }],
+              },
+              {
+                pollId: 2,
+                status: 'ENDED',
+                question: 'Second',
+                totalVoteCount: 0,
+                pollOptions: [{ pollOptionId: 2, content: 'ok', voteCount: 0 }],
               },
             ],
           };
@@ -181,18 +192,29 @@ for (const width of [1440, 390])
     mode = 'COMPLETED';
     await exact('123명').waitFor();
     await exact('4,567개').waitFor();
-    await exact('16개').waitFor();
+    await exact('16회').waitFor();
+    await exact('피크 00:20').waitFor();
+    await exact('함께 보낸 리액션').waitFor();
+    assert.equal(await page.getByText('Poll', { exact: true }).count(), 2);
+    await page.getByRole('button', { name: '다음 투표' }).first().click();
+    assert.equal(await page.getByText('Second', { exact: true }).count(), 2);
+    await page.getByRole('button', { name: '이전 투표' }).last().click();
+    assert.equal(await page.getByText('Poll', { exact: true }).count(), 2);
     const top = page
       .locator('section')
-      .filter({ has: page.getByRole('heading', { name: 'TOP 리액션' }) })
+      .filter({ has: page.getByRole('heading', { name: '가장 많이 보낸 리액션' }) })
       .last();
-    assert.match(await top.innerText(), /불꽃[\s\S]*하트[\s\S]*웃음/);
+    assert.deepEqual(await top.locator('img').evaluateAll((nodes) => nodes.map((n) => n.alt)), [
+      '불꽃',
+      '하트',
+      '웃음',
+    ]);
     const chart = page.getByRole('group', { name: '영상 시간대별 리액션 수' });
-    await chart.locator('.recharts-area-curve').waitFor();
+    await chart.locator('.recharts-bar-rectangle').first().waitFor();
     await chart.hover();
     await exact('리액션 0개').waitFor();
     const scenes = page.getByRole('button', { name: /장면 보기/ });
-    assert.match(await scenes.first().innerText(), /1위/);
+    assert.match(await scenes.first().innerText(), /01/);
     await scenes.first().click();
     assert.equal(await page.evaluate(() => player.time), 20);
     await exact('00:08').click();
@@ -204,6 +226,7 @@ for (const width of [1440, 390])
     mode = 'FAILED';
     await exact('레포트 생성에 실패했습니다.').waitFor();
     await exact('Poll').waitFor();
+    assert.equal(await exact('함께 보낸 리액션').count(), 0);
     await exact('Message').waitFor();
     await exact('M7lc1UVf-VE').waitFor();
     for (const [code, text] of [
@@ -225,9 +248,8 @@ for (const width of [1440, 390])
     await go(3);
     await generating.waitFor();
     mode = 'slow';
-    const pending = page.waitForRequest('**/4/report');
     await go(4);
-    await pending;
+    await slowRequest.promise;
     mode = 403;
     await go(5);
     await page.getByText(/권한이 없습니다/).waitFor();

@@ -188,7 +188,9 @@ function Embed(props: Props & { id: string; retry: () => void }) {
   }, [detail]);
   return (
     <>
-      <div className="relative aspect-video min-h-[200px] overflow-hidden rounded-[20px] bg-black">
+      <div
+        className={`relative aspect-video min-h-[200px] overflow-hidden bg-black ${live ? 'rounded-[20px]' : 'w-full rounded-extralarge'}`}
+      >
         {error ? (
           <div
             role="alert"
@@ -221,7 +223,7 @@ function Embed(props: Props & { id: string; retry: () => void }) {
         {live && !error && props.overlay}
       </div>
       {!error && (
-        <p role="status" className="min-h-5 text-sm text-[#B9BAC1]">
+        <p role="status" className={`min-h-5 text-sm text-[#B9BAC1] ${live ? '' : 'empty:hidden'}`}>
           {state === 'blocked' ? (
             <>
               자동 재생이 차단됐습니다.{' '}
