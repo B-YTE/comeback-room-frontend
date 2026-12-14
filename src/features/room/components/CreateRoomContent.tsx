@@ -2,7 +2,6 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import previewImage from '@/assets/home/popular-1.png';
 import globeIcon from '@/assets/home/globe.svg';
 import lockIcon from '@/assets/home/lock.svg';
 
@@ -321,13 +320,33 @@ export const CreateRoomContent = () => {
                 입력한 정보로 시청방이 이렇게 보여요.
               </p>
 
-              <img
-                src={videoId ? `https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg` : previewImage}
-                alt="시청방 썸네일"
-                onLoad={fallbackToHqThumbnail}
-                onError={fallbackToHqThumbnail}
-                className="aspect-video w-full rounded-md object-cover"
-              />
+              {videoId ? (
+                <img
+                  src={`https://i.ytimg.com/vi/${videoId}/maxresdefault.jpg`}
+                  alt="시청방 썸네일"
+                  onLoad={fallbackToHqThumbnail}
+                  onError={fallbackToHqThumbnail}
+                  className="aspect-video w-full rounded-md object-cover"
+                />
+              ) : (
+                <div className="grid aspect-video w-full place-items-center rounded-md bg-background-subtle text-label-assistive">
+                  {/* 사진 아이콘 */}
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="size-12"
+                  >
+                    <rect x="3" y="3" width="18" height="18" rx="2" />
+                    <circle cx="9" cy="9" r="2" />
+                    <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+                  </svg>
+                </div>
+              )}
 
               <div className="mt-4">
                 <div className="flex flex-wrap items-center gap-3">
@@ -335,12 +354,12 @@ export const CreateRoomContent = () => {
                   <span className="text-xs text-label-assistive">방장 @nickname</span>
                 </div>
                 <p className="mt-1 text-xs text-label-neutral">
-                  aespa · [ae:scenes] 사진을 부르는 비주얼
+                  {videoId ? '유튜브 영상' : '유튜브 링크를 입력하면 영상이 표시돼요'}
                 </p>
               </div>
 
               <div className="mt-4 flex flex-wrap gap-2">
-                {(tags.length ? tags : ['아이브', '뮤비', '컴백']).slice(0, 3).map((tag) => (
+                {(tags.length ? tags : ['태그']).slice(0, 3).map((tag) => (
                   <span
                     key={tag}
                     className="rounded-full bg-background-subtle px-3 py-2 text-xs text-label-neutral"
@@ -355,7 +374,7 @@ export const CreateRoomContent = () => {
                   <img src={calendarIcon} alt="" className="size-5 shrink-0 -translate-y-[2px]" />
                   {startDate
                     ? `${startDate.replaceAll('-', '. ')} (${new Date(`${startDate}T00:00:00`).toLocaleDateString('ko-KR', { weekday: 'short' })})`
-                    : '2026. 09. 20 (일)'}{' '}
+                    : '날짜 미정'}{' '}
                   {startTime}
                 </span>
 

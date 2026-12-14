@@ -39,7 +39,7 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
   const { connectChat, disconnectChat, ...chat } = useChatSocket(
     roomId,
     connected,
-    connected && (detail.isHost || state.status === 'LIVE'),
+    connected && (state.status === 'SCHEDULED' || state.status === 'LIVE'),
   );
 
   useEffect(() => {

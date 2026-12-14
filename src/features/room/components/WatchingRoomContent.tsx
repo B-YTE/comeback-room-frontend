@@ -113,7 +113,7 @@ export const WatchingRoomContent = ({
   const isWaiting = status === 'SCHEDULED';
   const canInteract = connection === 'connected' && (isWaiting || status === 'LIVE');
   const canManagePoll = detail.isHost && canInteract;
-  const canReadHistory = canInteract && (detail.isHost || !isWaiting);
+  const canReadHistory = canInteract;
   // 공개방은 시작 전에도 조회할 수 있다. 참여는 기존 방장/LIVE 조건을 유지한다.
   const canVote = canInteract && (detail.isHost || status === 'LIVE');
   const polls = usePolls(numericRoomId, canInteract);
@@ -143,7 +143,7 @@ export const WatchingRoomContent = ({
     if (previousStatus.current === 'SCHEDULED' && status === 'LIVE') {
       // 비공개방 참여 기록은 시작 시점에 저장되므로 대기 중 실패한 조회도 갱신한다.
       if (!detail.isHost || pollsFailed) void refetchPolls();
-      if (detail.isHost && chatHistoryError) void loadMore();
+      if (chatHistoryError) void loadMore();
     }
     previousStatus.current = status;
   }, [status, detail.isHost, pollsFailed, refetchPolls, chatHistoryError, loadMore]);
@@ -307,7 +307,7 @@ export const WatchingRoomContent = ({
                 <img
                   src={detail.videoThumbnailUrl}
                   alt={detail.videoTitle}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full scale-110 object-cover blur-[3px]"
                 />
               )}
               <div className="absolute inset-0 grid place-items-center bg-black/55 font-semibold text-white">

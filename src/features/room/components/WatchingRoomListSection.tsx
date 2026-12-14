@@ -6,7 +6,6 @@ import { readRoomList, listParams, SORT_PARAMS, VISIBILITY_PARAMS } from '../api
 import filterIcon from '@/assets/home/filter.svg';
 import type { WatchingRoomQuery } from '@/features/room/api/watchingRooms';
 import { roomTime } from '@/features/room/api/roomMapping';
-import { PrivateRoomEntryDialog } from '@/features/room/components/PrivateRoomEntryDialog';
 import { RoomFilterDialog } from '@/features/room/components/RoomFilterDialog';
 import { RoomSearchEmpty } from '@/features/room/components/RoomSearchEmpty';
 import { useWatchingRooms } from '@/features/room/hooks/useWatchingRooms';
@@ -87,7 +86,6 @@ export const WatchingRoomListSection = () => {
   } = readRoomList(params);
   const section = useRef<HTMLElement>(null);
   const [isFilterOpen, setIsFilterOpen] = useState(false);
-  const [isPrivateRoomOpen, setIsPrivateRoomOpen] = useState(false);
   const { data, error, isPending, isFetching, refetch } = useWatchingRooms();
   const last = Math.max(1, data?.pageCount ?? 1);
   if (params.has('page') && params.get('page') !== String(page))
@@ -185,20 +183,6 @@ export const WatchingRoomListSection = () => {
               }),
             );
             setIsFilterOpen(false);
-
-            if (newFilters.visibility === 'private') {
-              setIsPrivateRoomOpen(true);
-            }
-          }}
-        />
-      )}
-
-      {/* 비공개방 입장 팝업 */}
-      {isPrivateRoomOpen && (
-        <PrivateRoomEntryDialog
-          onClose={() => setIsPrivateRoomOpen(false)}
-          onEnter={(code) => {
-            console.log('입력한 코드:', code);
           }}
         />
       )}
