@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { kakaoOrigin, prepareKakao, shareRoom } from '../kakaoShare';
+import { useEffect, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import type { RoomSnapshot } from '../types/roomEntry';
@@ -12,6 +13,43 @@ export function ReplayShareDialog({ detail, onClose }: Props) {
   const url = `${window.location.origin}/rooms/${detail.roomId}`;
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState('');
+
+  const [sdk, setSdk] = useState<Awaited<ReturnType<typeof prepareKakao>> | null>();
+  const fallback =
+    typeof navigator.share === 'function'
+      ? '링크 복사나 기기 공유를 이용해 주세요.'
+      : '링크 복사를 이용해 주세요.';
+
+  useEffect(() => {
+    if (!kakaoOrigin) return;
+    let active = true;
+    prepareKakao().then(
+      (ready) => {
+        if (active) setSdk(ready);
+      },
+      () => {
+        if (active) setSdk(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const shareKakao = async () => {
+    if (!sdk) return;
+    try {
+      // 클릭 직후 호출해야 팝업을 열 수 있습니다. SDK는 전송 결과를 제공하지 않습니다.
+      await shareRoom(sdk, detail.title, detail.roomId);
+      setNotice('공유창이 열리지 않거나 도메인 오류가 표시되면 ' + fallback);
+    } catch (error) {
+      setNotice(
+        error instanceof Error && error.name === 'AbortError'
+          ? ''
+          : '카카오톡 공유창을 열지 못했습니다. 팝업을 허용하거나 ' + fallback,
+      );
+    }
+  };
 
   const copyLink = async () => {
     setPending(true);
@@ -51,6 +89,15 @@ export function ReplayShareDialog({ detail, onClose }: Props) {
         {url}
       </p>
       <div className="grid gap-3">
+        {kakaoOrigin && (
+          <Button
+            className="bg-[#FEE500] text-[#191919] hover:bg-[#F5DC00] active:bg-[#EBD300]"
+            disabled={!sdk || pending}
+            onClick={shareKakao}
+          >
+            카카오톡으로 공유하기
+          </Button>
+        )}
         <Button data-dialog-autofocus disabled={pending} onClick={copyLink}>
           링크 복사
         </Button>
@@ -61,7 +108,7 @@ export function ReplayShareDialog({ detail, onClose }: Props) {
         )}
       </div>
       <p role="status" className="text-center typo-body-medium text-label-normal empty:hidden">
-        {notice}
+        {notice || (sdk === null && '카카오톡 공유를 준비하지 못했습니다. ' + fallback)}
       </p>
     </Dialog>
   );
