@@ -1,5 +1,5 @@
 import { RoomReport } from '@/features/report/components/RoomReport';
-import { useState, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { getPolls } from '@/features/vote/api/polls';
@@ -136,7 +136,42 @@ export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
   const [isShareOpen, setIsShareOpen] = useState(false);
   const seek = useRef<((seconds: number) => void) | null>(null);
   const [notice, setNotice] = useState('');
+  const time = useRef<(() => number) | null>(null);
+  const [position, setPosition] = useState(0);
+  const chatList = useRef<HTMLDivElement>(null);
+  const stickToBottom = useRef(true);
   const chats = useRoomChats(detail.roomId, true);
+  const { hasMore, isLoading, error: chatError, loadMore } = chats;
+
+  // 재생 위치 기준으로 걸러야 하므로 남은 채팅 기록을 모두 불러온다.
+  useEffect(() => {
+    if (hasMore && !isLoading && !chatError) void loadMore();
+  }, [hasMore, isLoading, chatError, loadMore]);
+
+  // 초 단위로만 갱신해 리렌더링을 1초에 한 번으로 제한한다.
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const seconds = time.current?.();
+      if (seconds != null && Number.isFinite(seconds)) setPosition(Math.floor(seconds));
+    }, 250);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  // 영상 시간이 없는 채팅(재생 전 채팅)은 0초로 보고, 장면 이동이 있었던 방도 영상 시간 순으로 보여 준다.
+  const chatTime = (seconds: number | null | undefined) =>
+    seconds != null && Number.isFinite(seconds) ? seconds : 0;
+  const visibleMessages = chats.messages
+    .filter((message) => chatTime(message.videoPositionSecond) <= position)
+    .sort(
+      (a, b) =>
+        chatTime(a.videoPositionSecond) - chatTime(b.videoPositionSecond) || a.chatId - b.chatId,
+    );
+
+  // 사용자가 위로 스크롤해 지난 채팅을 보는 중이 아니면 새 채팅을 따라 내려간다.
+  useLayoutEffect(() => {
+    const list = chatList.current;
+    if (list && stickToBottom.current) list.scrollTop = list.scrollHeight;
+  }, [visibleMessages.length, position]);
 
   const polls = useReplayPolls(detail.roomId);
   const query = useRoomReport(detail.roomId);
@@ -190,7 +225,7 @@ export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
       <div className="grid grid-cols-1 gap-9 lg:grid-cols-[minmax(0,1220fr)_minmax(0,537fr)]">
         <div className="flex min-w-0 flex-col gap-5">
           <div aria-label={detail.videoTitle || '다시보기 영상'} role="group">
-            <YouTubePlayer mode="REPLAY" detail={detail} seek={seek} />
+            <YouTubePlayer mode="REPLAY" detail={detail} seek={seek} time={time} />
           </div>
           {report && <RecordedReactions data={report.reactionStatistics} />}
           <section
@@ -214,8 +249,15 @@ export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
             <img src={clock} className="size-5" alt="" />
             채팅 시간을 누르면 해당 장면으로 이동해요
           </p>
-          <div className="flex h-120 flex-col gap-7 overflow-y-auto px-6 py-3 lg:h-0 lg:flex-1 lg:[contain:size]">
-            {chats.messages.map((message) => (
+          <div
+            ref={chatList}
+            onScroll={(event) => {
+              const list = event.currentTarget;
+              stickToBottom.current = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+            }}
+            className="flex h-120 flex-col gap-7 overflow-y-auto px-6 py-3 lg:h-0 lg:flex-1 lg:[contain:size]"
+          >
+            {visibleMessages.map((message) => (
               <RoomChatMessage
                 key={message.chatId}
                 message={message}
@@ -232,10 +274,11 @@ export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
             {chats.isLoading && <p>채팅을 불러오는 중…</p>}
             {chats.error && <p role="alert">{chats.error}</p>}
             {chats.complete && !chats.messages.length && <p>기록된 채팅이 없습니다.</p>}
-            {!chats.isLoading && (chats.hasMore || chats.error) && (
-              <button onClick={() => void chats.loadMore()}>
-                {chats.error ? '채팅 다시 불러오기' : '다음 채팅 불러오기'}
-              </button>
+            {chats.messages.length > 0 && !visibleMessages.length && (
+              <p className="text-label-assistive">영상을 재생하면 그 시점의 채팅이 올라와요</p>
+            )}
+            {!chats.isLoading && chats.error && (
+              <button onClick={() => void chats.loadMore()}>채팅 다시 불러오기</button>
             )}
           </div>
 

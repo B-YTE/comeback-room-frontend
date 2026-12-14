@@ -5,7 +5,11 @@ import type { RoomSnapshot } from '../types/roomEntry';
 
 type Props = { detail: RoomSnapshot } & (
   | { mode: 'LIVE'; overlay?: React.ReactNode }
-  | { mode: 'REPLAY'; seek: RefObject<((seconds: number) => void) | null> }
+  | {
+      mode: 'REPLAY';
+      seek: RefObject<((seconds: number) => void) | null>;
+      time: RefObject<(() => number) | null>;
+    }
 );
 function playbackError(code: number) {
   switch (code) {
@@ -46,6 +50,7 @@ function Embed(props: Props & { id: string; retry: () => void }) {
   const { id, detail, mode } = props;
   const live = mode === 'LIVE';
   const seek = live ? undefined : props.seek;
+  const time = live ? undefined : props.time;
   const container = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<State>('loading');
   const [error, setError] = useState<{ message: string; replayAt?: number } | null>(null);
@@ -102,6 +107,7 @@ function Embed(props: Props & { id: string; retry: () => void }) {
       stopSync();
       check.current = null;
       if (seek) seek.current = null;
+      if (time) time.current = null;
       player?.destroy();
       player = undefined;
       host.replaceChildren();
@@ -140,6 +146,7 @@ function Embed(props: Props & { id: string; retry: () => void }) {
               if (seek) {
                 seek.current = (seconds) =>
                   player?.seekTo(Math.min(seconds, player.getDuration() || Infinity), true);
+                if (time) time.current = () => player?.getCurrentTime() ?? 0;
                 return;
               }
               manualPlay.current = () => player?.playVideo();
@@ -182,7 +189,7 @@ function Embed(props: Props & { id: string; retry: () => void }) {
       })
       .catch(initError);
     return cleanup;
-  }, [id, live, seek]);
+  }, [id, live, seek, time]);
   useEffect(() => {
     check.current?.();
   }, [detail]);
