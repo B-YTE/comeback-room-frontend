@@ -10,16 +10,16 @@ const report = {
   createdAt: '2026-12-14T12:00:00',
   totalParticipants: 123,
   chatCount: 4567,
-  totalReactionCount: 16,
+  totalReactionCount: 28,
   videoDurationSecond: 600,
   reactionStatistics: ['CLAP', 'LAUGH', 'HEART', 'SURPRISED', 'FIRE'].map((reactionType, i) => ({
     reactionType,
-    count: [1, 2, 2, 0, 11][i],
+    count: [1, 2, 2, 0, 23][i],
   })),
   reactionTimeline: Array.from({ length: 60 }, (_, i) => ({
     startSecond: i * 10,
     endSecond: i * 10 + 10,
-    reactionCount: i === 2 ? 10 : i === 4 ? 6 : 0,
+    reactionCount: [5, 0, 10, 7, 6][i] ?? 0,
   })),
   popularScenes: [
     { rank: 2, startSecond: 40, endSecond: 50, score: 60 },
@@ -192,7 +192,7 @@ for (const width of [1440, 390])
     mode = 'COMPLETED';
     await exact('123명').waitFor();
     await exact('4,567개').waitFor();
-    await exact('16회').waitFor();
+    await exact('28회').waitFor();
     await exact('피크 00:20').waitFor();
     await exact('함께 보낸 리액션').waitFor();
     assert.equal(await page.getByText('Poll', { exact: true }).count(), 2);
@@ -210,7 +210,15 @@ for (const width of [1440, 390])
       '웃음',
     ]);
     const chart = page.getByRole('group', { name: '영상 시간대별 리액션 수' });
-    await chart.locator('.recharts-bar-rectangle').first().waitFor();
+    // Figma 333:1653. 0건 구간은 SVG 경로가 없으므로 실제로 그려진 막대만 검사한다.
+    const bars = chart.locator('.recharts-bar-rectangle path');
+    await bars.first().waitFor();
+    const fills = await bars.evaluateAll((paths) =>
+      paths.filter((path) => path.getBBox().height > 0).map((path) => getComputedStyle(path).fill),
+    );
+    const gray = 'rgb(119, 121, 131)';
+    const pink = 'rgb(255, 55, 111)';
+    assert.deepEqual(fills, [gray, pink, pink, pink], '최대 반응의 50%, 100%, 70%, 60% 구간 색상');
     await chart.hover();
     await exact('리액션 0개').waitFor();
     const scenes = page.getByRole('button', { name: /장면 보기/ });
