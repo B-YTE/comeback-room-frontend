@@ -29,6 +29,11 @@ export const MainPage = () => {
         </>
       )}
 
+      {isSearchResult && (
+        <p className="mb-4 typo-body-large text-label-neutral">
+          진행 중·진행 예정 시청방을 검색합니다.
+        </p>
+      )}
       <WatchingRoomListSection />
     </main>
   );

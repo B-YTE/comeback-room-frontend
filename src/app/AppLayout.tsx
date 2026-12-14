@@ -1,4 +1,6 @@
-import { Outlet, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { readRoomList } from '@/features/room/api/roomList';
+import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 
 import { useLogoutAction } from '@/features/auth/hooks/useLogoutAction';
 import { LogoutContext } from '@/shared/hooks/useLogout';
@@ -12,6 +14,18 @@ const NOTIFICATION_PANEL_ID = 'notification-panel';
 
 export const AppLayout = () => {
   const navigate = useNavigate();
+  const client = useQueryClient();
+  const location = useLocation();
+  const searchRooms = (keyword: string) => {
+    const params = new URLSearchParams({ keyword });
+    // 같은 조건으로 다시 제출해도 활성 목록을 갱신한다.
+    void client.invalidateQueries({
+      queryKey: ['watching-rooms', readRoomList(params).query],
+      exact: true,
+    });
+    const target = '/?' + params.toString();
+    if (location.pathname + location.search !== target) navigate(target);
+  };
   const isLoggedIn = useAuthStore((state) => state.isLoggedIn);
   const profile = useProfileQuery();
   const logout = useLogoutAction();
@@ -22,7 +36,7 @@ export const AppLayout = () => {
       <div className="flex min-h-screen flex-col">
         <Navbar
           user={isLoggedIn ? (profile.data ?? { nickname: '' }) : null}
-          onSearch={(keyword) => navigate(`/?keyword=${encodeURIComponent(keyword)}`)}
+          onSearch={searchRooms}
           notificationPanelId={NOTIFICATION_PANEL_ID}
           hasUnreadNotification={(notifications.data?.pages[0]?.unreadCount ?? 0) > 0}
         />

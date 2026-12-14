@@ -1,6 +1,7 @@
 import { useState, type SubmitEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
+import { KEYWORD_LIMIT, roomKeyword } from '@/features/room/api/roomList';
 import logoUrl from '@/assets/logo.svg';
 import { RoomSearchDropdown } from '@/features/room/components/RoomSearchDropdown';
 import { IconNotification, IconNotificationAlarm, IconPlus, IconSearch } from '@/shared/ui/icons';
@@ -15,48 +16,33 @@ interface NavbarProps {
   hasUnreadNotification?: boolean;
 }
 
-const SEARCH_SUGGESTIONS = [
-  '에스파',
-  '에스파 컴백',
-  '에스파 노래',
-  '에스파 카리나',
-  '에스파 윈터',
-  '에스파 지젤',
-  '에스파 닝닝',
-  '에스파 안무영상',
-];
-
 const SEARCH_HISTORY_KEY = 'comeback-room-search-history';
 
-// Figma GUI > component > top bar (node 491:332)
-export const Navbar = ({
-  user,
-  onSearch,
-  notificationPanelId,
-  hasUnreadNotification = false,
-}: NavbarProps) => {
-  const location = useLocation();
-  const [keyword, setKeyword] = useState('');
+const RoomSearch = ({ onSearch }: Pick<NavbarProps, 'onSearch'>) => {
+  const { search } = useLocation();
+  const [keyword, setKeyword] = useState(() =>
+    roomKeyword(new URLSearchParams(search).get('keyword') ?? ''),
+  );
   const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const [recentSearches, setRecentSearches] = useState<string[]>(() => {
     try {
-      return JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY) ?? '[]');
+      const saved: unknown = JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY) ?? '[]');
+      return Array.isArray(saved)
+        ? saved.filter((item): item is string => typeof item === 'string').slice(0, 8)
+        : [];
     } catch {
       return [];
     }
   });
 
-  const isRecent = keyword.trim() === '';
-
-  const displayedKeywords = isRecent
-    ? recentSearches
-    : SEARCH_SUGGESTIONS.filter((item) =>
-        item.toLowerCase().includes(keyword.trim().toLowerCase()),
-      );
+  const term = roomKeyword(keyword);
+  const displayedKeywords = recentSearches.filter((item) =>
+    item.toLowerCase().includes(term.toLowerCase()),
+  );
 
   const executeSearch = (value: string) => {
-    const trimmedKeyword = value.trim();
+    const trimmedKeyword = roomKeyword(value);
 
     if (!trimmedKeyword) return;
 
@@ -66,7 +52,11 @@ export const Navbar = ({
     ].slice(0, 8);
 
     setRecentSearches(updatedSearches);
-    localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(updatedSearches));
+    try {
+      localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(updatedSearches));
+    } catch {
+      // 저장소 사용이 제한된 브라우저에서도 검색은 실행한다.
+    }
 
     setKeyword(trimmedKeyword);
     setIsSearchOpen(false);
@@ -79,7 +69,7 @@ export const Navbar = ({
     executeSearch(keyword);
   };
 
-  const searchForm = (
+  return (
     <div
       className="relative order-last w-full min-w-0 lg:order-none lg:ml-10 lg:w-180 lg:shrink xl:ml-35.75 xl:shrink-0"
       onBlur={(event) => {
@@ -93,11 +83,18 @@ export const Navbar = ({
         onSubmit={handleSearchSubmit}
         className="flex w-full items-center gap-4 rounded-full border border-line-normal bg-background-elevated px-5 py-4 focus-within:border-line-focus"
       >
-        <IconSearch className="size-8.5 shrink-0 text-label-normal" />
+        <button
+          type="submit"
+          aria-label="시청방 검색"
+          className="shrink-0 text-label-normal hover:text-label-strong"
+        >
+          <IconSearch className="size-8.5" />
+        </button>
 
         <input
           type="search"
           name="keyword"
+          maxLength={KEYWORD_LIMIT}
           aria-label="검색어"
           value={keyword}
           autoComplete="off"
@@ -113,15 +110,20 @@ export const Navbar = ({
       </form>
 
       {isSearchOpen && (
-        <RoomSearchDropdown
-          keywords={displayedKeywords}
-          isRecent={isRecent}
-          onSelect={executeSearch}
-        />
+        <RoomSearchDropdown keywords={displayedKeywords} term={term} onSelect={executeSearch} />
       )}
     </div>
   );
+};
 
+// Figma GUI > component > top bar (node 491:332)
+export const Navbar = ({
+  user,
+  onSearch,
+  notificationPanelId,
+  hasUnreadNotification = false,
+}: NavbarProps) => {
+  const location = useLocation();
   return (
     <header className="bg-background-surface">
       <div className="mx-auto flex max-w-480 flex-wrap items-center gap-y-3 px-6 py-3 lg:h-32.5 lg:flex-nowrap lg:px-10 lg:py-0 xl:px-16">
@@ -134,7 +136,7 @@ export const Navbar = ({
         </Link>
 
         {/* PC 검색창은 Figma 기준 x=592, 작은 화면에서는 두 번째 줄에 배치 */}
-        {searchForm}
+        <RoomSearch key={location.key} onSearch={onSearch} />
 
         <div className="flex min-w-0 flex-1 items-center justify-end gap-3 pl-3 sm:gap-6 sm:pl-6 lg:flex-auto lg:min-w-fit xl:min-w-0 xl:flex-1 xl:gap-10 xl:pl-10">
           {user ? (

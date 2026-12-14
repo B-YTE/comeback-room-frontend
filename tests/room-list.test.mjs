@@ -93,3 +93,17 @@ test('잘못된 메타데이터와 카드 개수 거부', () => {
     assert.throws(() => validatePage({ ...response(23), ...fields }, { page: 0, size: 9 }));
   }
 });
+
+test('검색어의 바깥 공백만 제거하고 영문 대소문자 및 태그 공백을 서버에 전달한다', () => {
+  for (const keyword of ['에스파', 'AeSpA', 'K Pop', '방장 닉네임', 'C++ & #1']) {
+    const params = new URLSearchParams({ keyword: '  ' + keyword + '  ' });
+    assert.deepEqual(readRoomList(new URLSearchParams(params.toString())).query, {
+      keyword,
+      page: 0,
+      size: 9,
+      status: 'ALL',
+      visibility: 'ALL',
+      sort: 'LATEST',
+    });
+  }
+});
