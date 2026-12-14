@@ -11,8 +11,7 @@ import type { RoomSnapshot } from '../types/roomEntry';
 import { YouTubePlayer } from './YouTubePlayer';
 import { RoomChatMessage } from './RoomChatMessage';
 import arrowIcon from '@/assets/mypage/arrow.svg';
-import kakao from '@/assets/room/kakao.svg';
-import instagram from '@/assets/room/instagram.svg';
+import { ReplayShareDialog } from './ReplayShareDialog';
 
 function date(value: string) {
   const d = new Date(roomTime(value));
@@ -147,8 +146,9 @@ export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
         <div className="relative">
           <button
             type="button"
+            aria-haspopup="dialog"
             aria-expanded={isShareOpen}
-            onClick={() => setIsShareOpen(!isShareOpen)}
+            onClick={() => setIsShareOpen(true)}
             className="flex items-center gap-2 rounded-full bg-[#22222A] px-5 py-3 text-sm text-[#B9BAC1]"
           >
             <svg
@@ -166,45 +166,8 @@ export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
             공유하기
           </button>
 
-          {/* 공유하기 팝업 UI */}
           {isShareOpen && (
-            <div className="absolute right-0 top-full z-20 mt-3 w-[230px] rounded-[12px] border border-[#797B85] bg-[#17171C]/85 p-3">
-              {/* 닫기 버튼 */}
-              <div className="mb-3 flex justify-end">
-                <button
-                  type="button"
-                  aria-label="공유창 닫기"
-                  onClick={() => setIsShareOpen(false)}
-                  className="text-[26px] text-[#B9BAC1]"
-                >
-                  ×
-                </button>
-              </div>
-
-              {/* 카카오톡 공유하기 */}
-              <button
-                type="button"
-                disabled
-                className="mb-3 flex h-[40px] w-full items-center gap-3 rounded-[8px] bg-[#7B0929] px-3 text-[18px] tracking-tight whitespace-nowrap text-white"
-              >
-                <img src={kakao} alt="카카오톡" className="size-8 shrink-0 object-contain" />
-                카카오톡으로 공유하기
-              </button>
-
-              {/* 인스타그램 공유하기 */}
-              <button
-                type="button"
-                disabled
-                className="flex h-[40px] w-full items-center gap-3 rounded-[8px] px-3 text-[18px] tracking-tight whitespace-nowrap text-white"
-              >
-                <img
-                  src={instagram}
-                  alt="인스타그램"
-                  className="size-8 shrink-0 rounded-[3px] object-cover"
-                />
-                인스타로 공유하기
-              </button>
-            </div>
+            <ReplayShareDialog detail={detail} onClose={() => setIsShareOpen(false)} />
           )}
         </div>
       </section>
