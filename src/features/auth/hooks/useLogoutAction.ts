@@ -15,6 +15,7 @@ const USER_QUERIES = [
   'created-rooms',
   'room-participants',
   'room-detail',
+  'room-report',
   'polls',
 ];
 
