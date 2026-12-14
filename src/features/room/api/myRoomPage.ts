@@ -1,3 +1,4 @@
+import { roomPageParams, PAGE_SIZE } from '@/features/room/roomTags';
 import { api } from '@/shared/api/axios';
 import { pendingApi } from '@/shared/api/pendingApi';
 import type { ApiResponse } from '@/types/api';
@@ -5,7 +6,7 @@ import type { RoomPageDto } from '@/features/room/types/roomApi';
 
 export const MY_ROOM_SOURCE =
   import.meta.env.VITE_ENABLE_MY_ROOMS_API === 'true' ? 'backend' : 'mock';
-const PAGE_SIZE = 5;
+
 const endpoints = {
   'viewing-list': '/api/v1/members/me/watching-histories',
   'created-rooms': '/api/v1/members/me/watching-rooms',
@@ -13,12 +14,12 @@ const endpoints = {
 
 export const getMyRoomPage = async <T extends { roomId: number; startAt: string }>(
   list: keyof typeof endpoints,
-  artist: string,
+  tags: string[],
   page: number,
   signal: AbortSignal,
 ) => {
   const config = {
-    params: { tags: artist === '전체' ? undefined : artist, page, size: PAGE_SIZE },
+    params: roomPageParams(tags, page),
     signal,
   };
   const data =
