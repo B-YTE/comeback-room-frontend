@@ -1,3 +1,4 @@
+import { sortedRoomTags, roomPageParams } from '../src/features/room/roomTags.ts';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readRoomList, listParams, validatePage } from '../src/features/room/api/roomList.ts';
@@ -106,4 +107,15 @@ test('검색어의 바깥 공백만 제거하고 영문 대소문자 및 태그 
       sort: 'LATEST',
     });
   }
+});
+
+test('태그 순서와 공백, 대소문자를 정규화하고 반복 키로 인코딩한다', () => {
+  const tags = ['에스파', 'K pop', 'C++ & #1'];
+  const sorted = sortedRoomTags(tags);
+  assert.deepEqual(sorted, sortedRoomTags(['kpop', 'C++&#1', '에스파']));
+  assert.equal(tags[0], '에스파');
+  const params = new URLSearchParams(roomPageParams(sorted, 2).toString());
+  assert.deepEqual(params.getAll('tags'), ['C++&#1', 'KPOP', '에스파']);
+  assert.equal(params.has('tags[]'), false);
+  assert.equal(roomPageParams([], 0).toString(), 'page=0&size=5');
 });

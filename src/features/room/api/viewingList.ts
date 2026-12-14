@@ -4,11 +4,11 @@ import type { HistoryRoomDto } from '@/features/room/types/roomApi';
 import type { ViewingListPage } from '@/features/room/types/viewingList';
 
 export const getViewingList = async (
-  artist: string,
+  tags: string[],
   page: number,
   signal: AbortSignal,
 ): Promise<ViewingListPage> => {
-  const data = await getMyRoomPage<HistoryRoomDto>('viewing-list', artist, page, signal);
+  const data = await getMyRoomPage<HistoryRoomDto>('viewing-list', tags, page, signal);
   const items = data.rooms.map((room) => mapHistoryRoom(room, MY_ROOM_SOURCE));
   return { items, nextPage: data.hasNext ? data.page + 1 : null };
 };

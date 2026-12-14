@@ -42,12 +42,10 @@ export const CreatedRoomsContent = () => {
     [navigate, location.pathname],
   );
   const [deleting, setDeleting] = useState<CreatedRoom | null>(null);
-  const [selected, setSelected] = useState('전체');
+  const [tags, setTags] = useState<string[]>([]);
   const [page, setPage] = useState(1);
   const client = useQueryClient();
-  const { data, isPending, isFetching, isError, refetch } = useCreatedRooms(selected, page - 1);
-  const allRooms = useCreatedRooms('전체', 0);
-  const isListEmpty = allRooms.isSuccess && !allRooms.isFetching && allRooms.data.totalPages === 0;
+  const { data, isPending, isFetching, isError, refetch } = useCreatedRooms(tags, page - 1);
   const pageCount = data?.totalPages ?? 0;
   if (data && !isFetching && !isError && page > Math.max(1, pageCount)) {
     setPage(Math.max(1, pageCount));
@@ -77,35 +75,33 @@ export const CreatedRoomsContent = () => {
         </p>
       </header>
       <ArtistFilter
-        selected={selected}
-        onSelect={(artist) => {
-          setSelected(artist);
+        tags={tags}
+        onChange={(nextTags) => {
+          setTags(nextTags);
           setPage(1);
         }}
       />
-      {isPending ||
-      (visibleRooms.length === 0 && (isFetching || allRooms.isPending || allRooms.isFetching)) ? (
+      {isPending || (visibleRooms.length === 0 && isFetching) ? (
         <p role="status" className="py-16 typo-body-large">
           내가 만든 시청방을 불러오는 중입니다.
         </p>
-      ) : isError || (visibleRooms.length === 0 && allRooms.isError) ? (
+      ) : isError ? (
         <div role="alert" className="flex flex-col items-start gap-6 py-16 typo-body-large">
           <p>내가 만든 시청방을 불러오지 못했습니다.</p>
           <Button
             className="w-auto"
             onClick={() => {
               void refetch();
-              if (selected !== '전체' || page !== 1) void allRooms.refetch();
             }}
           >
             다시 시도
           </Button>
         </div>
       ) : visibleRooms.length === 0 ? (
-        <p role="status" className="py-16 text-center typo-heading-h4 text-label-neutral">
-          {isListEmpty
+        <p role="status" className="py-16 text-center break-all typo-heading-h4 text-label-neutral">
+          {tags.length === 0
             ? '아직 만든 시청방이 없어요.'
-            : `${selected} 태그로 만든 시청방이 없습니다.`}
+            : `${tags.map((tag) => '#' + tag).join(' ')} 태그를 모두 포함하는 시청방을 만들지 않았어요.`}
         </p>
       ) : (
         <>

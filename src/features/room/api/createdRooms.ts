@@ -8,8 +8,8 @@ import type { CreatedRoomDto } from '@/features/room/types/roomApi';
 import type { CreatedRoom } from '@/features/room/types/createdRooms';
 import type { ApiResponse, ApiErrorResponse } from '@/types/api';
 
-export const getCreatedRooms = async (artist: string, page: number, signal: AbortSignal) => {
-  const data = await getMyRoomPage<CreatedRoomDto>('created-rooms', artist, page, signal);
+export const getCreatedRooms = async (tags: string[], page: number, signal: AbortSignal) => {
+  const data = await getMyRoomPage<CreatedRoomDto>('created-rooms', tags, page, signal);
   const rooms: CreatedRoom[] = data.rooms.map((room) => {
     if (!['LIVE', 'ENDED', 'SCHEDULED'].includes(room.status))
       throw new Error('지원하지 않는 시청방 상태입니다.');

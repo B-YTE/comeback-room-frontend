@@ -1,33 +1,38 @@
 import { useId, useState, type SubmitEvent } from 'react';
 
 import { Button } from '@/shared/ui/Button';
-import { ChipButton } from '@/shared/ui/Chip';
+import { normalizeTag } from '@/features/room/roomTags';
+import { Chip, ChipButton } from '@/shared/ui/Chip';
 import { Dialog } from '@/shared/ui/Dialog';
 import { TextField } from '@/shared/ui/TextField';
-import { IconPlus } from '@/shared/ui/icons';
+import { IconClose, IconPlus } from '@/shared/ui/icons';
 
-const INITIAL_FILTERS = ['에스파', '카리나', '아이브', '장원영'];
+const MAX_TAGS = 10;
 
 interface ArtistFilterProps {
-  selected: string;
-  onSelect: (artist: string) => void;
+  tags: string[];
+  onChange: (tags: string[]) => void;
 }
 
-export const ArtistFilter = ({ selected, onSelect }: ArtistFilterProps) => {
+export const ArtistFilter = ({ tags, onChange }: ArtistFilterProps) => {
   const id = useId();
-  const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [isAdding, setIsAdding] = useState(false);
   const [error, setError] = useState('');
   const handleAddFilter = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     const value = new FormData(event.currentTarget).get('artist');
     const artist = typeof value === 'string' ? value.trim() : '';
-    if (!artist || artist.length > 20 || artist === '전체' || filters.includes(artist)) {
-      setError('중복되지 않는 1~20자의 아티스트 이름을 입력해주세요.');
+    const normalized = normalizeTag(artist);
+    if (!normalized || artist.length > 20 || normalized.length > 20) {
+      setError('1~20자의 태그를 입력해주세요.');
       return;
     }
-    setFilters([...filters, artist]);
-    onSelect(artist);
+    if (tags.some((tag) => normalizeTag(tag) === normalized)) {
+      setError('이미 추가한 태그입니다.');
+      return;
+    }
+    if (tags.length >= MAX_TAGS) return;
+    onChange([...tags, artist]);
     setIsAdding(false);
     setError('');
   };
@@ -35,18 +40,22 @@ export const ArtistFilter = ({ selected, onSelect }: ArtistFilterProps) => {
   return (
     <>
       <div className="-mt-4 flex flex-wrap gap-4" role="group" aria-label="아티스트 필터">
-        {['전체', ...filters].map((filter) => (
-          <ChipButton
-            key={filter}
-            type="button"
-            selected={selected === filter}
-            onClick={() => onSelect(filter)}
-          >
-            {filter}
-          </ChipButton>
+        {tags.map((tag) => (
+          <Chip key={tag} className="max-w-full bg-static-white text-primary-foreground">
+            <span className="min-w-0 break-all">{tag}</span>
+            <button
+              type="button"
+              className="-m-2 shrink-0 rounded-full p-2 focus-visible:outline-2"
+              aria-label={`${tag} 태그 삭제`}
+              onClick={() => onChange(tags.filter((value) => value !== tag))}
+            >
+              <IconClose className="size-6" />
+            </button>
+          </Chip>
         ))}
         <ChipButton
           variant="add"
+          disabled={tags.length >= MAX_TAGS}
           type="button"
           aria-expanded={isAdding}
           aria-haspopup="dialog"
@@ -62,7 +71,7 @@ export const ArtistFilter = ({ selected, onSelect }: ArtistFilterProps) => {
       {isAdding && (
         <Dialog
           title="항목 추가"
-          description="시청 목록을 필터링할 해시태그를 추가해보세요."
+          description="추가한 태그를 모두 포함하는 시청방을 검색해요. 최대 10개까지 추가할 수 있어요."
           onClose={() => setIsAdding(false)}
         >
           <form id={`${id}-add`} onSubmit={handleAddFilter} className="flex flex-col gap-8">

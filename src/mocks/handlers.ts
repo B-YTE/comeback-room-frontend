@@ -1,3 +1,4 @@
+import { normalizeTag } from '@/features/room/roomTags';
 import { delay, http, HttpResponse } from 'msw';
 import { createdRooms } from '@/mocks/createdRooms';
 import { viewingList } from '@/mocks/viewingList';
@@ -15,7 +16,6 @@ const failure = (status: number, code: string, message: string, path: string): R
     { status, code, message, path, timestamp: new Date().toISOString() },
     { status },
   );
-const normalizeTag = (tag: string) => tag.replace(/ /g, '').toUpperCase();
 const listResponse = async <T extends HistoryRoomDto | CreatedRoomDto>(
   request: Request,
   items: T[],

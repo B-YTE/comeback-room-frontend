@@ -1,4 +1,3 @@
-import { useQueryClient } from '@tanstack/react-query';
 import { MY_ROOM_SOURCE } from '@/features/room/api/myRoomPage';
 import { useEffect, useRef, useState } from 'react';
 
@@ -7,13 +6,12 @@ import { useRoomEntry } from '@/features/room/hooks/useRoomEntry';
 import { ArtistFilter } from '@/features/room/components/ArtistFilter';
 import { ViewingRoomCard } from '@/features/room/components/ViewingRoomCard';
 import { HistoryStatusError } from '@/features/room/api/roomMapping';
-import { useViewingList, viewingListKey } from '@/features/room/hooks/useViewingList';
+import { useViewingList } from '@/features/room/hooks/useViewingList';
 import { Button } from '@/shared/ui/Button';
 
 export const ViewingListContent = () => {
-  const client = useQueryClient();
   const entry = useRoomEntry();
-  const [selected, setSelected] = useState('전체');
+  const [tags, setTags] = useState<string[]>([]);
   const {
     data,
     isPending,
@@ -24,17 +22,11 @@ export const ViewingListContent = () => {
     hasNextPage,
     fetchNextPage,
     refetch,
-  } = useViewingList(selected);
-  const allHistory = useViewingList('전체');
+  } = useViewingList(tags);
   const sentinel = useRef<HTMLDivElement>(null);
   const visibleRooms = [
     ...new Map(data?.pages.flatMap((page) => page.items).map((room) => [room.id, room])).values(),
   ];
-  const isHistoryEmpty =
-    allHistory.isSuccess &&
-    !allHistory.isFetching &&
-    allHistory.data.pages.every((page) => page.items.length === 0) &&
-    !allHistory.hasNextPage;
 
   useEffect(() => {
     const element = sentinel.current;
@@ -56,15 +48,7 @@ export const ViewingListContent = () => {
           함께했던 시청방의 순간을 다시 만나보세요.
         </p>
       </header>
-      <ArtistFilter
-        selected={selected}
-        onSelect={(artist) => {
-          if (artist === selected) return;
-          // 빈 목록 구분을 위해 전체 쿼리는 필터를 바꿔도 마운트되어 있다.
-          if (artist === '전체') void client.resetQueries({ queryKey: viewingListKey(artist) });
-          setSelected(artist);
-        }}
-      />
+      <ArtistFilter tags={tags} onChange={setTags} />
       {visibleRooms.length > 0 && (
         <ul aria-label="내 시청 목록" className="flex flex-col gap-8">
           {visibleRooms.map((room) => (
@@ -72,12 +56,12 @@ export const ViewingListContent = () => {
           ))}
         </ul>
       )}
-      {(isFetching || (visibleRooms.length === 0 && allHistory.isFetching)) && (
+      {isFetching && (
         <p role="status" className="py-16 typo-body-large text-label-neutral">
           시청 목록을 불러오는 중입니다.
         </p>
       )}
-      {(isError || (visibleRooms.length === 0 && allHistory.isError)) && (
+      {isError && (
         <div role="alert" className="flex flex-col items-start gap-6 py-16">
           <p>
             {error instanceof HistoryStatusError
@@ -87,7 +71,6 @@ export const ViewingListContent = () => {
           <Button
             onClick={() => {
               void (isFetchNextPageError ? fetchNextPage({ cancelRefetch: false }) : refetch());
-              if (selected !== '전체' && allHistory.isError) void allHistory.refetch();
             }}
             className="w-auto"
           >
@@ -95,19 +78,13 @@ export const ViewingListContent = () => {
           </Button>
         </div>
       )}
-      {!isPending &&
-        !isFetching &&
-        !isError &&
-        allHistory.isSuccess &&
-        !allHistory.isFetching &&
-        visibleRooms.length === 0 &&
-        !hasNextPage && (
-          <p role="status" className="py-16 text-center typo-heading-h4 text-label-neutral">
-            {isHistoryEmpty
-              ? '아직 참여한 시청방이 없어요.'
-              : `${selected}의 시청 목록이 없습니다.`}
-          </p>
-        )}
+      {!isPending && !isFetching && !isError && visibleRooms.length === 0 && !hasNextPage && (
+        <p role="status" className="py-16 text-center break-all typo-heading-h4 text-label-neutral">
+          {tags.length === 0
+            ? '아직 참여한 시청방이 없어요.'
+            : `${tags.map((tag) => '#' + tag).join(' ')} 태그를 모두 포함하는 시청 기록이 없어요.`}
+        </p>
+      )}
       <div ref={sentinel} aria-hidden="true" className="h-1" />
       {entry.isPending && !entry.dialog && <p role="status">시청방 정보를 확인하는 중입니다.</p>}
       {entry.error && !entry.dialog && <p role="alert">{entry.error}</p>}

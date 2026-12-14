@@ -36,7 +36,8 @@ for (const width of [1440, 390])
       calls = 0,
       failList = false,
       failPopular = false;
-    const errors = [],
+    const personal = [],
+      errors = [],
       queries = [],
       joins = [];
     const text = (value) => p.getByText(value, { exact: true }).first();
@@ -84,12 +85,17 @@ for (const width of [1440, 390])
         if (failPopular) return fail();
         data = { rooms: Array.from({ length: popular }, (_, i) => room(120 - i)) };
       } else if (path.includes('/members/me/watching-')) {
+        const tags = q.getAll('tags');
+        personal.push(q.toString());
+        const matches = [['카리나'], ['에스파'], ['에스파', '카리나'], [], [], []]
+          .map((values, i) => ({ ...room(200 + i), tags: values }))
+          .filter((item) => tags.every((tag) => item.tags.includes(tag)));
         data = {
-          rooms: Array.from({ length: page ? 1 : 5 }, (_, i) => room(200 + page * 5 + i)),
+          rooms: matches.slice(page * 5, page * 5 + 5),
           page,
           size: 5,
-          totalPages: 2,
-          hasNext: !page,
+          totalPages: Math.ceil(matches.length / 5),
+          hasNext: matches.length > (page + 1) * 5,
         };
       } else if (path.endsWith('/watching-rooms')) {
         queries.push(Object.fromEntries(q));
@@ -306,8 +312,7 @@ for (const width of [1440, 390])
     await button('필터').click();
     await button('비공개').click();
     await button('적용하기').click();
-    await p.getByLabel('입장 코드', { exact: true }).waitFor();
-    await button('취소').click();
+    await p.waitForURL((url) => url.searchParams.get('visibility') === 'PRIVATE');
     await text('Room 1').waitFor();
     assert.equal(queries.at(-1).visibility, 'PRIVATE');
     assert.equal(params().get('page'), '1');
@@ -332,13 +337,49 @@ for (const width of [1440, 390])
       await p.goBack();
       await text('Room 1').waitFor();
     }
-    await go('/mypage/created-rooms');
-    await button('2페이지').click();
-    await text('Room 205').waitFor();
-    await go('/mypage/viewing-list');
-    await text('Room 200').waitFor();
-    await p.evaluate(() => scrollTo(0, document.body.scrollHeight));
-    await text('Room 205').waitFor();
+    for (const path of ['created-rooms', 'viewing-list']) {
+      await go('/mypage/' + path);
+      await text('Room 200').waitFor();
+      const group = p.getByRole('group', { name: '아티스트 필터' });
+      assert.equal(await group.getByRole('button').count(), 1);
+      assert.equal(personal.at(-1), 'page=0&size=5');
+      if (path === 'created-rooms') await button('2페이지').click();
+      else await p.evaluate(() => scrollTo(0, document.body.scrollHeight));
+      await text('Room 205').waitFor();
+      const add = async (value) => {
+        await button('항목 추가').click();
+        const field = p.getByLabel('아티스트 이름', { exact: true });
+        await field.fill(value);
+        await field.press('Enter');
+      };
+      await add('에스파');
+      await text('Room 201').waitFor();
+      assert.equal(await text('Room 200').count(), 0);
+      assert.equal(await text('Room 205').count(), 0);
+      assert.equal(personal.at(-1), encodeURI('tags=에스파&page=0&size=5'));
+      await add('카리나');
+      await text('Room 201').waitFor({ state: 'detached' });
+      await text('Room 202').waitFor();
+      assert.equal(personal.at(-1), encodeURI('tags=에스파&tags=카리나&page=0&size=5'));
+      await button('카리나 태그 삭제').click();
+      await text('Room 201').waitFor();
+      await button('에스파 태그 삭제').click();
+      await text('Room 200').waitFor();
+      assert.equal(personal.at(-1), 'page=0&size=5');
+      assert.equal(await text('Room 205').count(), 0);
+      await add('   ');
+      await p.getByRole('dialog').getByRole('alert').waitFor();
+      await p.keyboard.press('Escape');
+      await add('K pop');
+      await p.getByText(/#K pop 태그를 모두 포함/).waitFor();
+      await add('kPOP');
+      await text('이미 추가한 태그입니다.').waitFor();
+      await button('취소').click();
+      for (let i = 1; i < 10; i++) await add('가'.repeat(19) + i);
+      assert(await button('항목 추가').isDisabled());
+      assert.equal(await group.getByRole('button').count(), 11);
+      assert.equal(await p.evaluate(() => document.documentElement.scrollWidth), width);
+    }
     loggedIn = false;
     await go('/popular');
     await text('Room 120').click();
