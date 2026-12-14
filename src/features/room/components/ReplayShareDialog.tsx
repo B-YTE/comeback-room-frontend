@@ -1,11 +1,12 @@
-import { kakaoOrigin, prepareKakao, shareRoom } from '../kakaoShare';
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { kakaoOrigin, prepareKakao, shareRoom, thumbnailOptions } from '../kakaoShare';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/shared/ui/Button';
 import { Dialog } from '@/shared/ui/Dialog';
 import type { RoomSnapshot } from '../types/roomEntry';
 
 interface Props {
-  detail: Pick<RoomSnapshot, 'roomId' | 'title'>;
+  detail: Pick<RoomSnapshot, 'roomId' | 'title' | 'videoThumbnailUrl'>;
   onClose: () => void;
 }
 
@@ -15,6 +16,8 @@ export function ReplayShareDialog({ detail, onClose }: Props) {
   const [notice, setNotice] = useState('');
 
   const [sdk, setSdk] = useState<Awaited<ReturnType<typeof prepareKakao>> | null>();
+  const thumbnail = useQuery(thumbnailOptions(sdk, detail.videoThumbnailUrl));
+  const lastClick = useRef(-Infinity);
   const fallback =
     typeof navigator.share === 'function'
       ? '링크 복사나 기기 공유를 이용해 주세요.'
@@ -36,11 +39,13 @@ export function ReplayShareDialog({ detail, onClose }: Props) {
     };
   }, []);
 
-  const shareKakao = async () => {
-    if (!sdk) return;
+  const shareKakao = () => {
+    const now = performance.now();
+    if (!sdk || thumbnail.isLoading || now - lastClick.current < 500) return;
+    lastClick.current = now;
     try {
       // 클릭 직후 호출해야 팝업을 열 수 있습니다. SDK는 전송 결과를 제공하지 않습니다.
-      await shareRoom(sdk, detail.title, detail.roomId);
+      shareRoom(sdk, detail.title, detail.roomId, thumbnail.data);
       setNotice('공유창이 열리지 않거나 도메인 오류가 표시되면 ' + fallback);
     } catch (error) {
       setNotice(
@@ -92,7 +97,7 @@ export function ReplayShareDialog({ detail, onClose }: Props) {
         {kakaoOrigin && (
           <Button
             className="bg-[#FEE500] text-[#191919] hover:bg-[#F5DC00] active:bg-[#EBD300]"
-            disabled={!sdk || pending}
+            disabled={!sdk || thumbnail.isLoading || pending}
             onClick={shareKakao}
           >
             카카오톡으로 공유하기

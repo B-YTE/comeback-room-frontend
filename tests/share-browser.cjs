@@ -1,4 +1,4 @@
-// VITE_API_BASE_URL=http://127.0.0.1:5338 npm run dev -- --host 127.0.0.1 --port 5338
+// VITE_KAKAO_JAVASCRIPT_KEY= VITE_API_BASE_URL=http://127.0.0.1:5338 npm run dev -- --host 127.0.0.1 --port 5338
 // Chrome과 Playwright 환경에서 node tests/share-browser.cjs
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -16,6 +16,9 @@ for (const width of [1440, 390])
     page.setDefaultTimeout(7000);
     const errors = [];
     let denied = false;
+    const videos = { 17: 'M7lc1UVf-VE', 842: 'aqz-KE-bpKQ' };
+    const thumbnail = (id) => 'https://i.ytimg.com/vi/' + videos[id] + '/hqdefault.jpg';
+    let override;
     page.on('pageerror', (error) => errors.push(error.message));
     await page.route('**/mocks/browser.ts*', (r) =>
       r.fulfill({
@@ -49,7 +52,8 @@ for (const width of [1440, 390])
             host: { nickname: 'tester' },
             isPublic: roomId === 17,
             privateCode: '1234',
-            videoUrl: 'https://youtu.be/M7lc1UVf-VE',
+            videoUrl: 'https://youtu.be/' + videos[roomId],
+            videoThumbnailUrl: override === undefined ? thumbnail(roomId) : override,
             videoDurationSeconds: 600,
             startAt: '2026-12-12T12:01:00',
             endAt: '2026-12-12T12:11:00',
@@ -77,6 +81,8 @@ for (const width of [1440, 390])
       await page.addInitScript(() => {
         if (location.search.includes('load-error')) return;
         window.initKeys = [];
+        window.scraps = [];
+        window.calls = 0;
         window.Kakao = {
           isInitialized: () => window.initKeys.length > 0,
           init(key) {
@@ -84,7 +90,17 @@ for (const width of [1440, 390])
             window.initKeys.push(key);
           },
           Share: {
+            async scrapImage({ imageUrl }) {
+              window.scraps.push(imageUrl);
+              if (location.search.includes('fail')) throw new Error('scrap');
+              if (location.search.includes('timeout')) return new Promise(() => {});
+              const url = location.search.includes('invalid')
+                ? 'https://internal.example/private'
+                : 'http://k.kakaocdn.net/dn/' + new URL(imageUrl).pathname.split('/')[2] + '.jpg';
+              return { infos: { original: { url } } };
+            },
             sendDefault(message) {
+              window.calls++;
               window.kakaoMessage = message;
               window.activeClick = navigator.userActivation.isActive;
               if (window.problem) throw new DOMException('failed', window.problem);
@@ -118,13 +134,19 @@ for (const width of [1440, 390])
       await open();
       await dialog.getByText(url, { exact: true }).waitFor();
       if (configured) {
-        await kakao.click();
+        await kakao.dblclick();
+        assert.equal(await page.evaluate(() => window.calls), 1);
+        assert.deepEqual(await page.evaluate(() => window.scraps), [thumbnail(id)]);
         const target = 'https://comebackroom.vercel.app/rooms/' + id;
         const link = { webUrl: target, mobileWebUrl: target };
         assert.deepEqual(await page.evaluate(() => window.kakaoMessage), {
-          objectType: 'text',
-          text: '시청방 ' + id + '\nCOMEBACK ROOM에서 함께 시청하고 이야기해요!',
-          link,
+          objectType: 'feed',
+          content: {
+            title: '시청방 ' + id,
+            description: 'COMEBACK ROOM에서 함께 시청하고 이야기해요!',
+            imageUrl: 'https://k.kakaocdn.net/dn/' + videos[id] + '.jpg',
+            link,
+          },
           buttons: [{ title: '시청방 보러 가기', link }],
         });
         assert(await page.evaluate(() => window.activeClick));
@@ -133,6 +155,7 @@ for (const width of [1440, 390])
           await page.evaluate((value) => {
             window.problem = value;
           }, problem);
+          await page.waitForTimeout(520);
           await kakao.click();
           if (problem === 'AbortError')
             assert.equal(await dialog.locator('[role=status]').textContent(), '');
@@ -161,9 +184,16 @@ for (const width of [1440, 390])
           },
         });
       });
+      await page.evaluate(() => {
+        window.problem = undefined;
+      });
       await open();
       assert.equal(await dialog.locator('[role=status]').textContent(), '');
-      if (configured) assert.deepEqual(await page.evaluate(() => window.initKeys), ['mock-test']);
+      if (configured) {
+        assert.deepEqual(await page.evaluate(() => window.initKeys), ['mock-test']);
+        await kakao.click();
+        assert.deepEqual(await page.evaluate(() => window.scraps), [thumbnail(id)]);
+      }
       await share.click();
       assert.deepEqual(await page.evaluate(() => window.shared), { title: '시청방 ' + id, url });
       await page.evaluate(() => {
@@ -188,8 +218,39 @@ for (const width of [1440, 390])
       await button('팝업 닫기').click();
       await dialog.waitFor({ state: 'hidden' });
     }
+    const copied = await page.evaluate(() => window.copied);
+    if (configured) {
+      const target = 'https://comebackroom.vercel.app/rooms/17';
+      const link = { webUrl: target, mobileWebUrl: target };
+      for (const [scenario, value] of [
+        ['empty', ''],
+        ['missing', null],
+        ['blob', 'blob:https://example.test/123'],
+        ['http', thumbnail(17).replace('https:', 'http:')],
+        ['internal', 'https://intranet.test/photo.jpg'],
+        ['fail', thumbnail(17)],
+        ['invalid', thumbnail(17)],
+        ['timeout', thumbnail(17)],
+      ]) {
+        override = value;
+        await page.goto(origin + '/rooms/17?' + scenario);
+        await open();
+        await kakao.click();
+        assert.deepEqual(
+          await page.evaluate(() => window.scraps),
+          value === thumbnail(17) ? [value] : [],
+        );
+        assert.deepEqual(await page.evaluate(() => window.kakaoMessage), {
+          objectType: 'text',
+          text: '시청방 17\nCOMEBACK ROOM에서 함께 시청하고 이야기해요!',
+          link,
+          buttons: [{ title: '시청방 보러 가기', link }],
+        });
+        assert(await page.evaluate(() => window.activeClick));
+      }
+    }
     denied = true;
-    await page.goto(await page.evaluate(() => window.copied));
+    await page.goto(copied);
     await page.getByText('접근 권한이 없습니다.').waitFor();
     assert.equal(await button('공유하기').count(), 0);
     assert.deepEqual(errors, []);
