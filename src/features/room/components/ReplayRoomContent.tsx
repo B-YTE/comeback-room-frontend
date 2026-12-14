@@ -1,3 +1,4 @@
+import { RoomReport } from '@/features/report/components/RoomReport';
 import { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -107,11 +108,6 @@ export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
     detail.totalParticipants >= 0
       ? detail.totalParticipants + '명'
       : '확인 불가';
-  const count = chats.error
-    ? '조회 실패'
-    : !chats.complete
-      ? '집계 전'
-      : chats.messages.length + '개';
   return (
     <main className="max-sm:-mx-16 max-sm:w-screen max-sm:px-[16px] w-full break-all pt-10 pb-24">
       {/* 1. 다시보기 제목 영역 */}
@@ -275,23 +271,7 @@ export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
       </div>
       <section className="mt-14">
         <h2 className="mb-7 text-[26px] font-bold">함께 만든 순간들</h2>
-        <dl className="grid gap-5 md:grid-cols-3">
-          {[
-            ['총 참여 인원', total],
-            ['채팅 수', count],
-            ['전체 리액션', null],
-            ['시간대별 리액션', null],
-            ['TOP 리액션', null],
-            ['인기 장면', null],
-          ].map(([label, value]) => (
-            <div key={label} className="rounded-2xl bg-[#17171C] p-6">
-              <dt className="mb-2 text-sm text-[#B9BAC1]">{label}</dt>
-              <dd className={value ? 'text-xl font-bold' : 'text-[#92929E]'}>
-                {value ?? '데이터 준비 중'}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <RoomReport roomId={detail.roomId} seek={seek} />
       </section>
     </main>
   );
