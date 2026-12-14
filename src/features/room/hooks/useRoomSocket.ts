@@ -1,3 +1,4 @@
+import { useReactions } from './useReactions';
 import { useContext, useEffect, useEffectEvent, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -31,6 +32,9 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
     status: entry.status,
     clock: detail,
   });
+  const { connectReactions, disconnectReactions, handleReactionError, ...reactions } = useReactions(
+    entry.roomId,
+  );
   const connected = state.connection === 'connected';
   const { connectChat, disconnectChat, ...chat } = useChatSocket(
     roomId,
@@ -63,6 +67,7 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
       document.removeEventListener('visibilitychange', syncClock);
       cancelCheck();
       disconnectChat(client);
+      disconnectReactions();
       void client.deactivate();
     };
     const stop = (next: Partial<RoomSocketState>) => {
@@ -186,7 +191,8 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
             break;
         }
       });
-      connectChat(client);
+      connectChat(client, handleReactionError);
+      connectReactions(client, () => active() && !!tabId && status === 'LIVE');
       scheduleCheck(serverTime);
       if (status === 'LIVE' && needsLiveSample) void syncClock();
     };
@@ -200,8 +206,10 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
       update({ error: message });
     };
     client.onWebSocketClose = () => {
+      if (closed) return;
       cancelCheck();
       disconnectChat(client);
+      disconnectReactions();
       if (client.active) update({ connection: 'connecting' });
     };
 
@@ -224,10 +232,13 @@ export const useRoomSocket = ({ detail, entry }: JoinedRoom, onCodeRequired: () 
     entry,
     connectChat,
     disconnectChat,
+    connectReactions,
+    disconnectReactions,
+    handleReactionError,
     queries,
     sessionId,
     registerBeforeSessionClear,
   ]);
 
-  return { ...state, ...chat };
+  return { ...state, ...chat, ...reactions };
 };

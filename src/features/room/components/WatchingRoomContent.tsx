@@ -1,3 +1,5 @@
+import { REACTION_TYPES } from '../api/reaction';
+import './reaction.css';
 import { RoomChatMessage } from './RoomChatMessage';
 import { YouTubePlayer } from './YouTubePlayer';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -62,6 +64,10 @@ export const WatchingRoomContent = ({
   const navigate = useNavigate();
 
   const {
+    animations,
+    sendReaction,
+    removeReaction,
+    reactionError,
     clock,
     connection,
     status,
@@ -261,7 +267,24 @@ export const WatchingRoomContent = ({
         <div className="min-w-0">
           {/* 유튜브 영상 영역 */}
           {status === 'LIVE' ? (
-            <YouTubePlayer mode="LIVE" detail={clock} />
+            <YouTubePlayer
+              mode="LIVE"
+              detail={clock}
+              overlay={
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 bottom-12">
+                  {animations.map(({ id, type }) => (
+                    <img
+                      key={id}
+                      src={REACTIONS[REACTION_TYPES.indexOf(type)]}
+                      alt=""
+                      className="room-reaction absolute size-7 lg:size-10"
+                      style={{ left: 5 + ((id * 37) % 85) + '%' }}
+                      onAnimationEnd={() => removeReaction(id)}
+                    />
+                  ))}
+                </div>
+              }
+            />
           ) : (
             <div className="relative mb-5 aspect-video min-h-[200px] overflow-hidden rounded-[20px] bg-black">
               {detail.videoThumbnailUrl && (
@@ -284,14 +307,20 @@ export const WatchingRoomContent = ({
                 key={reaction}
                 type="button"
                 aria-label={REACTION_LABELS[index]}
-                disabled
-                className="flex h-12 w-14 items-center justify-center rounded-[12px] transition-colors bg-[#17171C]"
+                disabled={status !== 'LIVE' || connection !== 'connected' || !entry.tabId}
+                onClick={() => sendReaction(REACTION_TYPES[index])}
+                className="flex h-12 w-14 items-center justify-center rounded-[12px] transition-transform enabled:active:scale-90 disabled:opacity-50 bg-[#17171C]"
               >
                 <img src={reaction} alt="" className="size-7 object-contain" />
               </button>
             ))}
           </div>
 
+          {reactionError && (
+            <p role="status" className="text-sm text-[#FF789A]">
+              {reactionError}
+            </p>
+          )}
           {/* 4. 투표 영역 */}
           <section className="mt-4 rounded-[16px] bg-[#17171C] p-5">
             {isWaiting && !detail.isHost && <p>라이브 시작 후 투표에 참여할 수 있습니다.</p>}

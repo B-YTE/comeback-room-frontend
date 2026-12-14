@@ -31,7 +31,10 @@ export const useChatSocket = (roomId: string, enabled: boolean, historyEnabled: 
 
   // 기존 시청방 WebSocket에 채팅 구독 추가
   const connectChat = useCallback(
-    (client: RoomSocketClient) => {
+    (
+      client: RoomSocketClient,
+      handleReactionError: (target: string, message: string) => boolean,
+    ) => {
       clientRef.current = client;
       setChatError(null);
 
@@ -50,13 +53,14 @@ export const useChatSocket = (roomId: string, enabled: boolean, historyEnabled: 
         }
       });
 
-      // 개인 채팅 오류 수신
+      // 개인 오류 구독은 채팅과 리액션이 공유한다.
       client.subscribe('/user/sub/errors', (message) => {
         if (clientRef.current !== client) return;
 
         try {
           const event = JSON.parse(message.body) as ChatSocketError;
 
+          if (handleReactionError(event.destination, event.message)) return;
           if (event.destination === `/pub/watching-rooms/${roomId}/chats`) {
             setChatError(event.message);
             setRecoverable(lastSent.current);
