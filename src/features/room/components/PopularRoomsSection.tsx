@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 
 import { usePopularRooms } from '@/features/room/hooks/usePopularRooms';
 import type { PopularRoomDto } from '@/features/room/types/roomApi';
+import { cn } from '@/shared/utils/cn';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 
 const PopularRoomCard = ({ room }: { room: PopularRoomDto }) => (
@@ -71,8 +72,13 @@ export const PopularRoomsSection = ({ full = false }: { full?: boolean }) => {
           </button>
         </p>
       ) : rooms && rooms.length > 0 ? (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {rooms.slice(0, full ? 10 : 3).map((room) => (
+        <div
+          className={cn(
+            'grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3',
+            !full && 'max-sm:[&>:nth-child(4)]:hidden lg:[&>:nth-child(4)]:hidden',
+          )}
+        >
+          {rooms.slice(0, full ? 10 : 4).map((room) => (
             <PopularRoomCard key={room.roomId} room={room} />
           ))}
         </div>

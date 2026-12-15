@@ -24,7 +24,7 @@ function room(id) {
     maxParticipants: 10,
   };
 }
-for (const width of [1440, 390])
+for (const width of [1440, 768, 390])
   test('인기 영상과 목록 ' + width, async (t) => {
     const browser = await chromium.launch({ channel: 'chrome' });
     t.after(() => browser.close());
@@ -162,11 +162,17 @@ for (const width of [1440, 390])
       }
       return route.fulfill({ json: { data } });
     });
-    const popularCards = p.locator('a[href^="/rooms/1"]').filter({ hasText: /Video 1\d\d/ });
-    for (popular of [0, 2, 3, 10]) {
+    const popularCards = p
+      .locator('a[href^="/rooms/1"]:visible')
+      .filter({ hasText: /Video 1\d\d/ });
+    for (popular of [0, 2, 3, 4, 10]) {
       await go('/');
       await text(popular ? 'Room 120' : '아직 인기 시청방이 없어요.').waitFor();
-      assert.equal(await popularCards.count(), Math.min(3, popular));
+      const limit = width >= 640 && width < 1024 ? 4 : 3;
+      assert.deepEqual(
+        await popularCards.evaluateAll((nodes) => nodes.map((n) => n.pathname)),
+        Array.from({ length: Math.min(limit, popular) }, (_, i) => '/rooms/' + (120 - i)),
+      );
       const before = calls;
       await p.getByRole('link', { name: '전체 보기', exact: true }).click();
       await p.waitForURL('**/popular');
