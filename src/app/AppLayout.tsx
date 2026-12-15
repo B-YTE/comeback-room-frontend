@@ -31,7 +31,7 @@ export const AppLayout = () => {
   const profile = useProfileQuery();
   const logout = useLogoutAction();
   const notifications = useNotifications();
-  useNotificationSSE();
+  useNotificationSSE(logout.expire, logout.isPending);
 
   return (
     <LogoutContext.Provider value={logout}>

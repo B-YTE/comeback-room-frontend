@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom';
 import { logout as requestLogout, withdrawMember } from '@/features/auth/api/auth';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
 import type { LogoutSource } from '@/shared/hooks/useLogout';
-import { useAuthStore } from '@/stores/useAuthStore';
+import { type SessionEndReason, useAuthStore } from '@/stores/useAuthStore';
 
 const USER_QUERIES = [
   'notifications',
@@ -73,7 +73,18 @@ export const useLogoutAction = () => {
     }
     if (useAuthStore.getState().sessionId !== sessionId) return;
 
-    useAuthStore.getState().setAccessToken(null, unauthorized);
+    clearSession(unauthorized ? 'logout-unauthorized' : undefined);
+  };
+
+  // 만료된 인증으로 로그아웃/퇴장 API를 다시 호출하지 않는다.
+  // sessionId 변경으로 useRoomSocket의 cleanup이 STOMP를 종료한다.
+  const expire = (sessionId: number) => {
+    if (busy.current || useAuthStore.getState().sessionId !== sessionId) return;
+    clearSession('expired');
+  };
+
+  const clearSession = (reason?: SessionEndReason) => {
+    useAuthStore.getState().setAccessToken(null, reason);
     // removeQueries는 진행 중인 조회도 취소한다. 공용 인기 시청방은 유지한다.
     client.removeQueries({
       predicate: ({ queryKey }) => USER_QUERIES.includes(String(queryKey[0])),
@@ -84,6 +95,7 @@ export const useLogoutAction = () => {
   };
 
   return {
+    expire,
     registerBeforeSessionClear,
     logout: (source: LogoutSource) => endSession(source),
     withdraw: () => endSession('withdrawal'),

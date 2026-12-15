@@ -28,7 +28,10 @@ export const LoginForm = () => {
   const navigate = useNavigate();
   const setAccessToken = useAuthStore((state) => state.setAccessToken);
   const [params] = useSearchParams();
-  const message = googleError(params);
+  const expired = useAuthStore((state) => state.sessionExpired);
+  const message = expired
+    ? '로그인 세션이 만료되었습니다. 다시 로그인해주세요.'
+    : googleError(params);
   const [feedback, setFeedback] = useState<Feedback | null>(
     message
       ? { text: message, isError: true }
