@@ -71,7 +71,7 @@ const RoomSearch = ({ onSearch }: Pick<NavbarProps, 'onSearch'>) => {
 
   return (
     <div
-      className="relative order-last w-full min-w-0 lg:order-none lg:ml-10 lg:w-180 lg:shrink xl:ml-35.75 xl:shrink-0"
+      className="relative order-last w-full min-w-0 lg:order-none lg:mx-auto lg:w-180"
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           setIsSearchOpen(false);
@@ -126,7 +126,7 @@ export const Navbar = ({
   const location = useLocation();
   return (
     <header className="bg-background-surface">
-      <div className="mx-auto flex max-w-480 flex-wrap items-center gap-y-3 px-6 py-3 lg:h-32.5 lg:flex-nowrap lg:px-10 lg:py-0 xl:px-16">
+      <div className="mx-auto flex max-w-(--nav-width) flex-wrap items-center gap-x-3 gap-y-3 px-(--nav-padding) py-3 [--nav-width:--spacing(480)] [--nav-padding:--spacing(6)] sm:gap-x-6 lg:h-32.5 lg:flex-nowrap lg:py-0 lg:[--nav-padding:--spacing(10)] xl:gap-x-10 xl:[--nav-padding:--spacing(16)]">
         <Link to="/" aria-label="홈으로 이동" className="shrink-0">
           <img
             src={logoUrl}
@@ -135,10 +135,10 @@ export const Navbar = ({
           />
         </Link>
 
-        {/* PC 검색창은 Figma 기준 x=592, 작은 화면에서는 두 번째 줄에 배치 */}
+        {/* 작은 화면에서는 검색창을 두 번째 줄에 배치 */}
         <RoomSearch key={location.key} onSearch={onSearch} />
 
-        <div className="flex min-w-0 flex-1 items-center justify-end gap-3 pl-3 sm:gap-6 sm:pl-6 lg:flex-auto lg:min-w-fit xl:min-w-0 xl:flex-1 xl:gap-10 xl:pl-10">
+        <div className="ml-auto flex shrink-0 items-center gap-3 sm:gap-6 lg:ml-0 xl:gap-10">
           {user ? (
             <>
               <Link

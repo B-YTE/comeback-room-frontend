@@ -51,7 +51,7 @@ export const ProfileDropdown = ({ user }: { user: NavbarUser }) => {
         className="flex min-h-16 min-w-0 items-center justify-center gap-5 rounded-small focus-visible:outline-2 focus-visible:outline-line-focus max-sm:size-16"
       >
         <Avatar key={user.profileImageUrl} src={user.profileImageUrl} />
-        <span className="hidden w-[6em] truncate text-left typo-heading-medium text-label-strong sm:block lg:hidden xl:block">
+        <span className="hidden max-w-[6em] truncate text-left typo-heading-medium text-label-strong sm:block">
           {user.nickname}
         </span>
       </button>
@@ -70,9 +70,9 @@ export const ProfileDropdown = ({ user }: { user: NavbarUser }) => {
             event.currentTarget.hidePopover();
           }
         }}
-        className="inset-auto top-48 right-6 m-0 max-h-[calc(100dvh-9rem)] w-94.5 max-w-[calc(100%-2rem)] flex-col gap-4 overflow-y-auto rounded-large border border-line-normal bg-background-surface p-5 shadow-[0_5.33px_16px_-2.67px_#00000052] backdrop-blur-md open:flex lg:top-36 lg:right-10 lg:max-h-[calc(100dvh-7rem)] xl:right-[max(2rem,50%_-_38rem)]"
+        className="inset-auto top-48 right-[calc(var(--nav-padding)+max(0px,(100%-var(--nav-width))/2))] m-0 max-h-[calc(100dvh-9rem)] w-94.5 max-w-[calc(100%-2rem)] flex-col gap-4 overflow-y-auto rounded-large border border-line-normal bg-background-surface p-5 shadow-[0_5.33px_16px_-2.67px_#00000052] backdrop-blur-md open:flex lg:top-36 lg:max-h-[calc(100dvh-7rem)]"
       >
-        <div className="flex shrink-0 items-center gap-5 border-b border-line-strong px-8 py-5">
+        <div className="flex shrink-0 items-center gap-5 border-b border-line-strong px-5 py-5">
           <Avatar key={user.profileImageUrl} src={user.profileImageUrl} />
           <span className="truncate typo-heading-medium text-label-strong">{user.nickname}</span>
         </div>
