@@ -1,4 +1,6 @@
-export const GOOGLE_LOGIN_URL = `${import.meta.env.VITE_API_BASE_URL}/api/v1/oauth2/authorization/google`;
+import { apiBaseUrl } from '@/shared/config/api';
+
+export const GOOGLE_LOGIN_URL = `${apiBaseUrl}/api/v1/oauth2/authorization/google`;
 
 // 라우터와 인증 초기화가 시작되기 전에 fragment를 지우고, 이력에는 가입 방식만 남긴다.
 let pendingToken: string | null = null;

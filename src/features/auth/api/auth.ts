@@ -9,11 +9,11 @@ export const login = async (body: { loginId: string; password: string }) => {
 };
 
 // Refresh Token 쿠키만으로 새 Access Token을 받는다. 서버가 응답하지 않아도 앱이 멈추지 않게 timeout을 둔다.
-export const refreshAccessToken = async () => {
+export const refreshAccessToken = async (signal?: AbortSignal) => {
   const { data } = await api.post<ApiResponse<{ accessToken: string }>>(
     '/api/v1/auth/refresh',
     undefined,
-    { timeout: 5000 },
+    { timeout: 5000, signal },
   );
   return data.data.accessToken;
 };
