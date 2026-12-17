@@ -13,6 +13,7 @@ import { TextField } from '@/shared/ui/TextField';
 import { Button } from '@/shared/ui/Button';
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog';
 import { getErrorMessage } from '@/shared/api/getErrorMessage';
+import { youtubeId } from '@/features/room/api/video';
 import { createRoom } from '@/features/room/api/createRoom';
 import { PrivateRoomCreatedDialog } from '@/features/room/components/PrivateRoomCreatedDialog';
 
@@ -32,23 +33,10 @@ const fallbackToHqThumbnail = (event: React.SyntheticEvent<HTMLImageElement>) =>
   }
 };
 
-// watch?v=, youtu.be/, shorts/, embed/, live/ 주소에서 영상 ID(11자)를 꺼낸다
-const getYoutubeVideoId = (url: string) => {
-  try {
-    const { hostname, pathname, searchParams } = new URL(url.trim());
-    if (!/(^|\.)(youtube\.com|youtu\.be)$/.test(hostname)) return null;
-    const id = hostname.endsWith('youtu.be')
-      ? pathname.slice(1)
-      : (searchParams.get('v') ?? pathname.match(/^\/(?:shorts|embed|live)\/([^/]+)/)?.[1]);
-    return id && /^[\w-]{11}$/.test(id) ? id : null;
-  } catch {
-    return null;
-  }
-};
-
 export const CreateRoomContent = () => {
   const [title, setTitle] = useState('');
   const [youtubeUrl, setYoutubeUrl] = useState('');
+  const [showUrlError, setShowUrlError] = useState(false);
   const [tagInput, setTagInput] = useState('');
   const [tags, setTags] = useState<string[]>([]);
   const [visibility, setVisibility] = useState<RoomVisibility>('public');
@@ -71,7 +59,10 @@ export const CreateRoomContent = () => {
   });
 
   const isPrivate = visibility === 'private';
-  const videoId = getYoutubeVideoId(youtubeUrl);
+  const videoUrl = youtubeUrl.trim();
+  // 재생용 파서는 스킴 없는 주소도 허용하지만 생성 API에는 완전한 URL을 보낸다.
+  const videoId = /^https?:\/\/[^/\\\s]+\/[^\\\s]*$/i.test(videoUrl) ? youtubeId(videoUrl) : null;
+  const invalidUrl = showUrlError && !videoId;
 
   const addTag = (event: React.KeyboardEvent<HTMLInputElement>) => {
     // 한글 조합 중 Enter는 keydown이 두 번 와서 마지막 글자가 태그로 한 번 더 추가된다
@@ -89,6 +80,12 @@ export const CreateRoomContent = () => {
   const handleSubmit = (event: React.SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
+    if (!videoId) {
+      setShowUrlError(true);
+      event.currentTarget.querySelector<HTMLInputElement>('#youtube-url')?.focus();
+      return;
+    }
+
     if (isPrivate && !/^\d{4,10}$/.test(inviteCode)) {
       alert('초대 코드는 4~10자리 숫자로 입력해주세요.');
       return;
@@ -96,7 +93,7 @@ export const CreateRoomContent = () => {
 
     creation.mutate({
       title: title.trim(),
-      videoUrl: youtubeUrl.trim(),
+      videoUrl,
       isPublic: !isPrivate,
       privateCode: isPrivate ? inviteCode : null,
       maxParticipants: Number(capacity),
@@ -155,8 +152,20 @@ export const CreateRoomContent = () => {
                 placeholder="https://www.youtube.com/watch?v=..."
                 value={youtubeUrl}
                 required
+                aria-invalid={invalidUrl}
+                aria-describedby={invalidUrl ? 'youtube-url-error' : undefined}
+                onInvalid={() => setShowUrlError(true)}
                 onChange={(e) => setYoutubeUrl(e.target.value)}
               />
+              {invalidUrl && (
+                <p
+                  id="youtube-url-error"
+                  role="alert"
+                  className="mt-2 text-sm text-status-negative"
+                >
+                  올바른 YouTube 영상 URL을 입력해 주세요.
+                </p>
+              )}
             </div>
 
             <div>
