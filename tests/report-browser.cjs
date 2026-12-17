@@ -81,8 +81,26 @@ for (const width of [1440, 390])
         contentType: 'text/javascript',
         body: `
  window.YT={Player:class{
- constructor(node,o){window.player=this;node.textContent=o.videoId;queueMicrotask(()=>o.events.onReady())}
- destroy(){} getDuration(){return 600} seekTo(time){this.time=time}
+ constructor(node,o){
+   window.player=this;
+   this.node=node;
+   this.time=o.playerVars.start;
+   node.textContent=o.videoId;
+   queueMicrotask(()=>{if(node.isConnected)o.events.onReady({target:this})});
+ }
+ getDuration(){return 600}
+ getCurrentTime(){return this.time}
+ seekTo(seconds){this.time=Math.max(0,Math.min(seconds,this.getDuration()))}
+ playVideo(){
+   this.pauseVideo();
+   this.timer=setInterval(()=>this.seekTo(this.time+0.25),250);
+ }
+ pauseVideo(){clearInterval(this.timer)}
+ destroy(){
+   this.pauseVideo();
+   this.node.remove();
+   if(window.player===this)delete window.player;
+ }
  }};window.onYouTubeIframeAPIReady()`,
       }),
     );
@@ -223,6 +241,17 @@ for (const width of [1440, 390])
     await exact('리액션 0개').waitFor();
     const scenes = page.getByRole('button', { name: /장면 보기/ });
     assert.match(await scenes.first().innerText(), /01/);
+    assert.equal(await exact('00:08').count(), 0);
+    await page.evaluate(() => {
+      player.seekTo(7, true);
+      player.playVideo();
+    });
+    await exact('00:08').waitFor();
+    await page.evaluate(() => {
+      player.pauseVideo();
+      player.seekTo(2, true);
+    });
+    await exact('00:08').waitFor({ state: 'detached' });
     await scenes.first().click();
     assert.equal(await page.evaluate(() => player.time), 20);
     await exact('00:08').click();
@@ -235,6 +264,7 @@ for (const width of [1440, 390])
     await exact('레포트 생성에 실패했습니다.').waitFor();
     await exact('Poll').waitFor();
     assert.equal(await exact('함께 보낸 리액션').count(), 0);
+    await page.evaluate(() => player.seekTo(8, true));
     await exact('Message').waitFor();
     await exact('M7lc1UVf-VE').waitFor();
     for (const [code, text] of [

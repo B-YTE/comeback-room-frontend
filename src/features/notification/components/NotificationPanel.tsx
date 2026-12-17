@@ -100,23 +100,25 @@ export const NotificationPanel = ({ id }: NotificationPanelProps) => {
               className="flex shrink-0 flex-col items-end gap-3 border-b border-line-strong p-6"
             >
               <div className="flex w-full items-start justify-between gap-4">
-                <div className="flex min-w-0 items-center gap-10">
+                <div className="flex min-w-0 items-center gap-10 max-[390px]:gap-4">
                   <img
                     src={notification.thumbnailUrl}
                     alt=""
-                    className="size-25 shrink-0 rounded-full object-cover"
+                    className="size-25 max-[390px]:size-18 shrink-0 rounded-full object-cover"
                   />
                   <div className="flex w-84.25 min-w-0 flex-col gap-1.5">
-                    <p className="typo-heading-medium text-label-strong">{notification.title}</p>
+                    <p className="truncate typo-heading-medium text-label-strong">
+                      {notification.title}
+                    </p>
                     <div className="flex flex-col text-label-neutral">
-                      <p className="typo-title-20-regular">{notification.content}</p>
+                      <p className="wrap-anywhere typo-title-20-regular">{notification.content}</p>
                       <p className="truncate typo-body-large">{notification.videoTitle}</p>
                     </div>
                   </div>
                 </div>
                 <time
                   dateTime={notification.createdAt}
-                  className="shrink-0 typo-title-20-medium text-label-assistive"
+                  className="shrink-0 whitespace-nowrap typo-title-20-medium text-label-assistive"
                 >
                   {formatNotifiedAt(notification.createdAt)}
                 </time>
