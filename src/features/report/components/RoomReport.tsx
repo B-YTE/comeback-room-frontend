@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type RefObject } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import play from '@/assets/replay/IconPlay.svg';
 import next from '@/assets/replay/IconNext.svg';
 import { MostUsedReactions } from './RecordedReactions';
@@ -13,9 +13,15 @@ const ReactionTimeline = lazy(() =>
 );
 
 const card = 'min-w-0 rounded-extralarge bg-background-surface p-6 sm:p-8';
-type Seek = RefObject<((seconds: number) => void) | null>;
+type SelectScene = (seconds: number) => boolean;
 
-function PopularScenes({ report, seek }: { report: CompletedReport; seek: Seek }) {
+function PopularScenes({
+  report,
+  onSceneSelect,
+}: {
+  report: CompletedReport;
+  onSceneSelect: SelectScene;
+}) {
   const [notice, setNotice] = useState('');
   if (!report.popularScenes.length) return <p>기록된 인기 장면이 없습니다.</p>;
   return (
@@ -38,11 +44,10 @@ function PopularScenes({ report, seek }: { report: CompletedReport; seek: Seek }
               }
               className="flex min-h-15.5 w-full items-center justify-between gap-3 rounded-medium text-left typo-title-20-regular text-label-neutral hover:bg-background-elevated"
               onClick={() => {
-                if (!seek.current) {
+                if (!onSceneSelect(startSecond)) {
                   setNotice('영상을 불러온 후 다시 시도해 주세요.');
                   return;
                 }
-                seek.current(startSecond);
                 setNotice(reportTime(startSecond) + ' 시점으로 이동했어요.');
               }}
             >
@@ -79,11 +84,11 @@ function PopularScenes({ report, seek }: { report: CompletedReport; seek: Seek }
 
 export function RoomReport({
   query,
-  seek,
+  onSceneSelect,
   archivedPoll,
 }: {
   query: ReturnType<typeof useRoomReport>;
-  seek: Seek;
+  onSceneSelect: SelectScene;
   archivedPoll: React.ReactNode;
 }) {
   if (query.isPending)
@@ -168,7 +173,7 @@ export function RoomReport({
             팬들의 반응이 가장 뜨거웠던 순간
           </span>
         </h3>
-        <PopularScenes report={report} seek={seek} />
+        <PopularScenes report={report} onSceneSelect={onSceneSelect} />
       </section>
     </div>
   );

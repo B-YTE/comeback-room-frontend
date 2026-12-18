@@ -27,7 +27,7 @@ const report = {
   ],
 };
 
-for (const width of [1440, 390])
+for (const width of [1440, 390, 320])
   test('다시보기 레포트 ' + width, async (t) => {
     const browser = await chromium.launch({ channel: 'chrome' });
     t.after(() => browser.close());
@@ -44,6 +44,10 @@ for (const width of [1440, 390])
         history.pushState({}, '', '/rooms/' + id);
         dispatchEvent(new PopStateEvent('popstate'));
       }, id);
+    page.on('console', (msg) => {
+      if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource'))
+        errors.push(msg.text());
+    });
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('websocket', (s) => {
       if (s.url().includes('watching-rooms')) errors.push(s.url());
@@ -86,7 +90,8 @@ for (const width of [1440, 390])
    this.node=node;
    this.time=o.playerVars.start;
    node.textContent=o.videoId;
-   queueMicrotask(()=>{if(node.isConnected)o.events.onReady({target:this})});
+   this.ready=()=>{if(node.isConnected)o.events.onReady({target:this})};
+   if(window.readyImmediately)queueMicrotask(this.ready);
  }
  getDuration(){return 600}
  getCurrentTime(){return this.time}
@@ -108,6 +113,8 @@ for (const width of [1440, 390])
       const req = route.request(),
         path = new URL(req.url()).pathname,
         roomId = Number(path.match(/watching-rooms\/(\d+)/)?.[1]);
+      if (path.endsWith('/notifications/stream'))
+        return route.fulfill({ contentType: 'text/event-stream', body: ': heartbeat\n\n' });
       let data = {
         nickname: 'tester',
         memberId: 1,
@@ -241,6 +248,47 @@ for (const width of [1440, 390])
     await exact('리액션 0개').waitFor();
     const scenes = page.getByRole('button', { name: /장면 보기/ });
     assert.match(await scenes.first().innerText(), /01/);
+    const wrapper = page.getByRole('group', { name: 'movie' });
+    const scrollDown = async () => {
+      await scenes.first().evaluate((el) => {
+        el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      });
+      await page.waitForFunction(
+        () => document.querySelector('header').getBoundingClientRect().bottom <= 1,
+      );
+      return page.evaluate(() => scrollY);
+    };
+    const aligned = async (before) => {
+      await wrapper.evaluate(
+        (el) =>
+          new Promise((resolve, reject) => {
+            const header = document.querySelector('header');
+            const start = performance.now();
+            let stable = 0;
+            function check() {
+              const y = el.getBoundingClientRect().top;
+              const nav = header.getBoundingClientRect();
+              stable = Math.abs(nav.top) < 0.1 && Math.abs(y - nav.bottom) <= 1 ? stable + 1 : 0;
+              if (stable >= 5) return resolve();
+              if (performance.now() - start > 4000)
+                return reject(new Error(JSON.stringify({ y, nav })));
+              requestAnimationFrame(check);
+            }
+            check();
+          }),
+      );
+      assert.ok((await page.evaluate(() => scrollY)) < before);
+      const box = await wrapper.boundingBox();
+      assert.ok(box.height > 0 && box.y + box.height <= page.viewportSize().height);
+    };
+    const initial = await scrollDown();
+    await scenes.first().click();
+    await exact('영상을 불러온 후 다시 시도해 주세요.').waitFor();
+    assert.equal(await page.evaluate(() => scrollY), initial);
+    await page.evaluate(() => {
+      window.readyImmediately = true;
+      player.ready();
+    });
     assert.equal(await exact('00:08').count(), 0);
     await page.evaluate(() => {
       player.seekTo(7, true);
@@ -252,8 +300,28 @@ for (const width of [1440, 390])
       player.seekTo(2, true);
     });
     await exact('00:08').waitFor({ state: 'detached' });
+    const before = await scrollDown();
     await scenes.first().click();
     assert.equal(await page.evaluate(() => player.time), 20);
+    await aligned(before);
+    const again = await scrollDown();
+    await scenes.nth(1).press('Enter');
+    assert.equal(await page.evaluate(() => player.time), 40);
+    await aligned(again);
+    const rapid = await scrollDown();
+    await scenes.evaluateAll(([first, second]) => {
+      first.click();
+      requestAnimationFrame(() => second.click());
+    });
+    await aligned(rapid);
+    assert.equal(await page.evaluate(() => player.time), 40);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const reduced = await scrollDown();
+    await scenes.first().press('Space');
+    assert.ok((await page.evaluate(() => scrollY)) < reduced);
+    await aligned(reduced);
+    assert.equal(await page.evaluate(() => player.time), 20);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
     await exact('00:08').click();
     assert.equal(await page.evaluate(() => player.time), 8);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
