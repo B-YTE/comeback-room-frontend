@@ -134,6 +134,7 @@ function ReplayPoll({
 export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
   const navigate = useNavigate();
   const [isShareOpen, setIsShareOpen] = useState(false);
+  const playerRef = useRef<HTMLDivElement>(null);
   const seek = useRef<((seconds: number) => void) | null>(null);
   const [notice, setNotice] = useState('');
   const time = useRef<(() => number) | null>(null);
@@ -231,7 +232,7 @@ export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
       </header>
       <div className="grid grid-cols-1 gap-9 lg:grid-cols-[minmax(0,1220fr)_minmax(0,537fr)]">
         <div className="flex min-w-0 flex-col gap-5">
-          <div aria-label={detail.videoTitle || '다시보기 영상'} role="group">
+          <div ref={playerRef} aria-label={detail.videoTitle || '다시보기 영상'} role="group">
             <YouTubePlayer mode="REPLAY" detail={detail} seek={seek} time={time} />
           </div>
           {report && <RecordedReactions data={report.reactionStatistics} />}
@@ -305,7 +306,21 @@ export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
         </h2>
         <RoomReport
           query={query}
-          seek={seek}
+          onSceneSelect={(seconds) => {
+            if (!seek.current) return false;
+            try {
+              seek.current(seconds);
+            } catch {
+              return false;
+            }
+            playerRef.current?.scrollIntoView({
+              behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+                ? 'instant'
+                : 'smooth',
+              block: 'start',
+            });
+            return true;
+          }}
           archivedPoll={<ReplayPoll polls={polls} archived />}
         />
       </section>
