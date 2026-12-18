@@ -125,9 +125,12 @@ for (const width of [1440, 390])
     const open = async () => {
       await button('공유하기').click();
       await dialog.waitFor();
+      assert(await copy.isVisible());
+      assert(await x.isVisible());
+      if (configured) assert(await kakao.isVisible());
+      assert.equal(await dialog.getByText('기기로 공유하기', { exact: true }).count(), 0);
     };
-    const copy = button('링크 복사'),
-      share = button('기기로 공유하기');
+    const copy = button('링크 복사');
     const x = dialog.getByRole('link', { name: 'X(트위터)로 공유하기' });
     const suffix = '\n\n컴백룸에서 함께 봐요! 💗\n\n#컴백룸';
     const checkIntent = async (id) => {
@@ -205,7 +208,7 @@ for (const width of [1440, 390])
         assert.equal(await kakao.count(), 0);
         assert.equal(loads, 0);
       }
-      assert.equal(await share.count(), 0);
+
       await copy.click();
       await dialog.getByText('링크가 복사되었습니다.').waitFor();
       assert.equal(await page.evaluate(() => window.copied), url);
@@ -217,14 +220,7 @@ for (const width of [1440, 390])
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
       await page.evaluate(() => {
-        Object.defineProperty(navigator, 'share', {
-          value: async (payload) => {
-            window.shared = payload;
-            if (window.failure) throw new DOMException('failed', window.failure);
-          },
-        });
-      });
-      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'share', { value: async () => {} });
         window.problem = undefined;
       });
       await open();
@@ -233,19 +229,8 @@ for (const width of [1440, 390])
         assert.deepEqual(await page.evaluate(() => window.initKeys), ['mock-test']);
         await kakao.click();
         assert.deepEqual(await page.evaluate(() => window.scraps), [thumbnail(id)]);
+        await dialog.getByText(/도메인 오류가 표시되면 링크 복사를 이용해 주세요/).waitFor();
       }
-      await share.click();
-      assert.deepEqual(await page.evaluate(() => window.shared), { title: titles[id], url });
-      await page.evaluate(() => {
-        window.failure = 'NotAllowedError';
-      });
-      await share.click();
-      await dialog.getByText(/공유 메뉴를 열지 못했습니다/).waitFor();
-      await page.evaluate(() => {
-        window.failure = 'AbortError';
-      });
-      await share.click();
-      assert.equal(await dialog.locator('[role=status]').textContent(), '');
       assert(
         await dialog.evaluate(
           (el) =>
