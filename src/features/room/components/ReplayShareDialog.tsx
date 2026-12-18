@@ -1,3 +1,6 @@
+import { xShareHref } from '../xShare';
+import { buttonBase } from '@/shared/ui/buttonStyles';
+import { cn } from '@/shared/utils/cn';
 import { useQuery } from '@tanstack/react-query';
 import { kakaoOrigin, prepareKakao, shareRoom, thumbnailOptions } from '../kakaoShare';
 import { useEffect, useRef, useState } from 'react';
@@ -18,10 +21,7 @@ export function ReplayShareDialog({ detail, onClose }: Props) {
   const [sdk, setSdk] = useState<Awaited<ReturnType<typeof prepareKakao>> | null>();
   const thumbnail = useQuery(thumbnailOptions(sdk, detail.videoThumbnailUrl));
   const lastClick = useRef(-Infinity);
-  const fallback =
-    typeof navigator.share === 'function'
-      ? '링크 복사나 기기 공유를 이용해 주세요.'
-      : '링크 복사를 이용해 주세요.';
+  const fallback = '링크 복사를 이용해 주세요.';
 
   useEffect(() => {
     if (!kakaoOrigin) return;
@@ -69,20 +69,6 @@ export function ReplayShareDialog({ detail, onClose }: Props) {
     }
   };
 
-  const share = async () => {
-    setPending(true);
-    setNotice('');
-    try {
-      await navigator.share({ title: detail.title, url });
-    } catch (error) {
-      if (!(error instanceof Error && error.name === 'AbortError')) {
-        setNotice('공유 메뉴를 열지 못했습니다. 링크 복사를 이용해 주세요.');
-      }
-    } finally {
-      setPending(false);
-    }
-  };
-
   return (
     <Dialog
       title="공유하기"
@@ -103,14 +89,20 @@ export function ReplayShareDialog({ detail, onClose }: Props) {
             카카오톡으로 공유하기
           </Button>
         )}
+        <a
+          href={xShareHref(detail.roomId, detail.title)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            buttonBase,
+            'border border-line-normal bg-black text-white hover:bg-neutral-800 active:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-line-focus',
+          )}
+        >
+          X(트위터)로 공유하기
+        </a>
         <Button data-dialog-autofocus disabled={pending} onClick={copyLink}>
           링크 복사
         </Button>
-        {typeof navigator.share === 'function' && (
-          <Button variant="secondary" disabled={pending} onClick={share}>
-            기기로 공유하기
-          </Button>
-        )}
       </div>
       <p role="status" className="text-center typo-body-medium text-label-normal empty:hidden">
         {notice || (sdk === null && '카카오톡 공유를 준비하지 못했습니다. ' + fallback)}

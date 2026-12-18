@@ -18,7 +18,17 @@ for (const width of [1440, 390])
     let denied = false;
     const videos = { 17: 'M7lc1UVf-VE', 842: 'aqz-KE-bpKQ' };
     const thumbnail = (id) => 'https://i.ytimg.com/vi/' + videos[id] + '/hqdefault.jpg';
+    const titles = { 17: '시청방 17', 842: '한글 & 공백 + #1? 100% 🎉' };
     let override;
+    page.on('console', (message) => {
+      if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:'))
+        errors.push(message.text());
+    });
+    await page
+      .context()
+      .route('https://x.com/**', (route) =>
+        route.fulfill({ contentType: 'text/html', body: 'intent' }),
+      );
     page.on('pageerror', (error) => errors.push(error.message));
     await page.route('**/mocks/browser.ts*', (r) =>
       r.fulfill({
@@ -35,6 +45,8 @@ for (const width of [1440, 390])
     await page.route('**/api/v1/**', (r) => {
       const request = r.request(),
         path = new URL(request.url()).pathname;
+      if (path.endsWith('/notifications/stream'))
+        return r.fulfill({ contentType: 'text/event-stream', body: ': heartbeat\n\n' });
       const roomId = Number(path.match(/watching-rooms\/(\d+)/)?.[1]);
       let data = { nickname: 'tester', notifications: [], items: [], content: [] };
       if (path.endsWith('/refresh')) data = { accessToken: denied ? 'other' : 'host' };
@@ -48,7 +60,7 @@ for (const width of [1440, 390])
           data = {
             roomId,
             status: 'ENDED',
-            title: '시청방 ' + roomId,
+            title: titles[roomId],
             host: { nickname: 'tester' },
             isPublic: roomId === 17,
             privateCode: '1234',
@@ -113,9 +125,23 @@ for (const width of [1440, 390])
     const open = async () => {
       await button('공유하기').click();
       await dialog.waitFor();
+      assert(await copy.isVisible());
+      assert(await x.isVisible());
+      if (configured) assert(await kakao.isVisible());
+      assert.equal(await dialog.getByText('기기로 공유하기', { exact: true }).count(), 0);
     };
-    const copy = button('링크 복사'),
-      share = button('기기로 공유하기');
+    const copy = button('링크 복사');
+    const x = dialog.getByRole('link', { name: 'X(트위터)로 공유하기' });
+    const suffix = '\n\n컴백룸에서 함께 봐요! 💗\n\n#컴백룸';
+    const checkIntent = async (id) => {
+      assert(await x.isVisible());
+      const intent = new URL(await x.getAttribute('href'));
+      assert.equal(intent.origin + intent.pathname, 'https://x.com/intent/post');
+      assert.equal(intent.hash, '');
+      assert.deepEqual([...intent.searchParams.keys()], ['text', 'url']);
+      assert.equal(intent.searchParams.get('url'), 'https://comebackroom.vercel.app/rooms/' + id);
+      return intent;
+    };
     const kakao = button('카카오톡으로 공유하기');
     if (configured) {
       for (const failure of ['load-error', 'init-error']) {
@@ -123,6 +149,7 @@ for (const width of [1440, 390])
         await open();
         await dialog.getByText(/준비하지 못했습니다/).waitFor();
         assert(await kakao.isDisabled());
+        await checkIntent(17);
         await copy.click();
         await dialog.getByText('링크가 복사되었습니다.').waitFor();
       }
@@ -133,6 +160,22 @@ for (const width of [1440, 390])
       await page.goto(url + '?source=list#video');
       await open();
       await dialog.getByText(url, { exact: true }).waitFor();
+      const intent = await checkIntent(id);
+      assert.equal(intent.searchParams.get('text'), '🎬 ' + titles[id] + suffix);
+      assert.equal(await x.getAttribute('target'), '_blank');
+      assert.equal(await x.getAttribute('rel'), 'noopener noreferrer');
+      await copy.focus();
+      await page.keyboard.press('Shift+Tab');
+      assert(await x.evaluate((el) => el === document.activeElement));
+      const [popup] = await Promise.all([
+        page.context().waitForEvent('page'),
+        id === 17 ? page.keyboard.press('Enter') : x.click(),
+      ]);
+      await popup.waitForLoadState();
+      assert.equal(popup.url(), intent.href);
+      assert.equal(await popup.evaluate(() => window.opener), null);
+      await popup.close();
+      assert.equal(page.url(), url + '?source=list#video');
       if (configured) {
         await kakao.dblclick();
         assert.equal(await page.evaluate(() => window.calls), 1);
@@ -142,7 +185,7 @@ for (const width of [1440, 390])
         assert.deepEqual(await page.evaluate(() => window.kakaoMessage), {
           objectType: 'feed',
           content: {
-            title: '시청방 ' + id,
+            title: titles[id],
             description: 'COMEBACK ROOM에서 함께 시청하고 이야기해요!',
             imageUrl: 'https://k.kakaocdn.net/dn/' + videos[id] + '.jpg',
             link,
@@ -165,7 +208,7 @@ for (const width of [1440, 390])
         assert.equal(await kakao.count(), 0);
         assert.equal(loads, 0);
       }
-      assert.equal(await share.count(), 0);
+
       await copy.click();
       await dialog.getByText('링크가 복사되었습니다.').waitFor();
       assert.equal(await page.evaluate(() => window.copied), url);
@@ -177,14 +220,7 @@ for (const width of [1440, 390])
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
       await page.evaluate(() => {
-        Object.defineProperty(navigator, 'share', {
-          value: async (payload) => {
-            window.shared = payload;
-            if (window.failure) throw new DOMException('failed', window.failure);
-          },
-        });
-      });
-      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'share', { value: async () => {} });
         window.problem = undefined;
       });
       await open();
@@ -193,19 +229,8 @@ for (const width of [1440, 390])
         assert.deepEqual(await page.evaluate(() => window.initKeys), ['mock-test']);
         await kakao.click();
         assert.deepEqual(await page.evaluate(() => window.scraps), [thumbnail(id)]);
+        await dialog.getByText(/도메인 오류가 표시되면 링크 복사를 이용해 주세요/).waitFor();
       }
-      await share.click();
-      assert.deepEqual(await page.evaluate(() => window.shared), { title: '시청방 ' + id, url });
-      await page.evaluate(() => {
-        window.failure = 'NotAllowedError';
-      });
-      await share.click();
-      await dialog.getByText(/공유 메뉴를 열지 못했습니다/).waitFor();
-      await page.evaluate(() => {
-        window.failure = 'AbortError';
-      });
-      await share.click();
-      assert.equal(await dialog.locator('[role=status]').textContent(), '');
       assert(
         await dialog.evaluate(
           (el) =>
@@ -249,6 +274,12 @@ for (const width of [1440, 390])
         assert(await page.evaluate(() => window.activeClick));
       }
     }
+    titles[842] = '한🎉'.repeat(300);
+    await page.goto(origin + '/rooms/842');
+    await open();
+    const longText = (await checkIntent(842)).searchParams.get('text');
+    assert(longText.startsWith('🎬 한🎉') && longText.endsWith('…' + suffix));
+    assert(Array.from(longText).length * 2 + 24 <= 280);
     denied = true;
     await page.goto(copied);
     await page.getByText('접근 권한이 없습니다.').waitFor();
