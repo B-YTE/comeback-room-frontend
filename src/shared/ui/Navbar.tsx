@@ -1,3 +1,4 @@
+import { useNavbarScroll } from '@/shared/hooks/useNavbarScroll';
 import { useState, type SubmitEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
@@ -124,8 +125,12 @@ export const Navbar = ({
   hasUnreadNotification = false,
 }: NavbarProps) => {
   const location = useLocation();
+  const header = useNavbarScroll(notificationPanelId);
   return (
-    <header className="bg-background-surface">
+    <header
+      ref={header}
+      className="bg-background-surface data-sticky:bg-[color-mix(in_srgb,var(--color-gray-900)_80%,var(--color-background-base))] data-sticky:sticky top-0 data-sticky:z-30 transition-transform duration-[220ms] ease-out data-hidden:-translate-y-full data-hidden:pointer-events-none focus-within:transition-none motion-reduce:transition-none"
+    >
       <div className="mx-auto flex max-w-(--nav-width) flex-wrap items-center gap-x-3 gap-y-3 px-(--nav-padding) py-3 [--nav-width:--spacing(480)] [--nav-padding:--spacing(6)] sm:gap-x-6 lg:h-32.5 lg:flex-nowrap lg:py-0 lg:[--nav-padding:--spacing(10)] xl:gap-x-10 xl:[--nav-padding:--spacing(16)]">
         <Link to="/" aria-label="홈으로 이동" className="shrink-0">
           <img
