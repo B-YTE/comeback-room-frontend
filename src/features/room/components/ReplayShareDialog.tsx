@@ -1,3 +1,6 @@
+import { xShareHref } from '../xShare';
+import { buttonBase } from '@/shared/ui/buttonStyles';
+import { cn } from '@/shared/utils/cn';
 import { useQuery } from '@tanstack/react-query';
 import { kakaoOrigin, prepareKakao, shareRoom, thumbnailOptions } from '../kakaoShare';
 import { useEffect, useRef, useState } from 'react';
@@ -103,6 +106,17 @@ export function ReplayShareDialog({ detail, onClose }: Props) {
             카카오톡으로 공유하기
           </Button>
         )}
+        <a
+          href={xShareHref(detail.roomId, detail.title)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={cn(
+            buttonBase,
+            'border border-line-normal bg-black text-white hover:bg-neutral-800 active:bg-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-line-focus',
+          )}
+        >
+          X(트위터)로 공유하기
+        </a>
         <Button data-dialog-autofocus disabled={pending} onClick={copyLink}>
           링크 복사
         </Button>

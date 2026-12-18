@@ -1,3 +1,4 @@
+import { buttonBase } from './buttonStyles';
 import { type ComponentProps } from 'react';
 
 import { cn } from '@/shared/utils/cn';
@@ -17,7 +18,7 @@ export const Button = ({
     <button
       type={type}
       className={cn(
-        'flex w-full items-center justify-center gap-3 rounded-medium px-4 py-4 typo-heading-h3 disabled:bg-background-disabled disabled:text-label-disabled',
+        buttonBase,
         variant === 'primary' &&
           'bg-primary-normal text-label-strong hover:bg-primary-hover active:bg-primary-pressed',
         variant === 'secondary' &&
