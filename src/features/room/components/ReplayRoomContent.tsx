@@ -182,7 +182,10 @@ export function ReplayRoomContent({ detail }: { detail: RoomSnapshot }) {
       ? total.toLocaleString('ko-KR')
       : null;
   return (
-    <div className="max-sm:-mx-16 max-sm:w-screen max-sm:px-6 w-full break-all pt-8 sm:pt-18.75 pb-42 text-label-normal">
+    <div
+      data-replay-room
+      className="max-sm:-mx-16 max-sm:w-screen max-sm:px-6 w-full break-all pt-8 sm:pt-18.75 pb-42 text-label-normal"
+    >
       <header className="mb-10 flex items-start gap-3 sm:items-center sm:gap-8">
         <button
           type="button"
